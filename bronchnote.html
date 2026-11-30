@@ -116,13 +116,41 @@
   <section class="panel" data-proc="bronch">
     <div class="form">
       <div class="row"><span class="l" data-l="Route"></span><input class="f" data-k="route" data-opts="route" style="width:28ch"></div>
+      <div class="row"><span class="l" data-l="Sedation"></span><span class="gap">after </span><input class="f" data-k="sed" data-opts="bsed" style="width:40ch"></div>
       <div class="row"><span class="l" data-l="Vocal cords"></span><input class="f" data-k="vc" data-opts="vc" style="width:42ch"></div>
       <div class="row"><span class="l" data-l="Airways"></span><input class="f" data-k="airways" data-opts="airways" style="width:56ch"></div>
 
       <div class="row sp"><span class="l" data-l="BAL"></span><button class="tbtn" type="button" data-t="bal" data-on="[x] performed" data-off="[ ] not performed"></button></div>
       <div data-w="bal">
         <div class="balRows"></div>
-        <div class="row"><span class="l">  </span><button class="link addSite" type="button">[+ another site]</button></div>
+        <div class="row"><span class="l">  </span><button class="link" type="button" data-add="bal">[+ another site]</button></div>
+      </div>
+
+      <div class="row sp"><span class="l" data-l="EBUS TBNA"></span><button class="tbtn" type="button" data-t="ebus" data-on="[x] performed first" data-off="[ ] not performed"></button></div>
+      <div data-w="ebus">
+        <div class="ebusRows"></div>
+        <div class="row"><span class="l">  </span><button class="link" type="button" data-add="ebus">[+ another station]</button></div>
+        <div class="row"><span class="l" data-l="  ROSE"></span><input class="f" data-k="rose" data-opts="rose" style="width:56ch"></div>
+        <div class="row"><span class="l" data-l="  EBUS findings"></span><span class="c">(optional, one per line)</span></div>
+        <textarea class="f" data-k="eother" rows="1" placeholder="e.g. Unable to view hilar LN due to obstructing endoluminal lesion"></textarea>
+      </div>
+
+      <div class="row sp"><span class="l" data-l="Endobronchial bx"></span><button class="tbtn" type="button" data-t="ebb" data-on="[x] taken" data-off="[ ] not taken"></button></div>
+      <div data-w="ebb">
+        <div class="row"><span class="l" data-l="  From"></span><input class="f" data-k="ebbsite" data-opts="ebbsite" style="width:30ch" placeholder="left main bronchus"></div>
+        <div class="row"><span class="l" data-l="  Bites"></span><input class="f num" data-k="ebbn" inputmode="numeric" placeholder="8"></div>
+      </div>
+
+      <div class="row sp"><span class="l" data-l="TBLB"></span><button class="tbtn" type="button" data-t="tblb" data-on="[x] performed" data-off="[ ] not performed"></button></div>
+      <div data-w="tblb">
+        <div class="row"><span class="l" data-l="  Site"></span><input class="f" data-k="tsite" data-opts="site" style="width:34ch" placeholder="R LL lateral basal segment"></div>
+        <div class="row"><span class="l" data-l="  Guidance"></span><input class="f" data-k="tguide" data-opts="tguide" style="width:44ch"></div>
+        <div class="row"><span class="l" data-l="  No. biopsies"></span><input class="f num" data-k="tn" inputmode="numeric" placeholder="6"></div>
+      </div>
+
+      <div data-show="ebb tblb">
+        <div class="row sp"><span class="l" data-l="Haemostasis"></span><input class="f" data-k="haem" data-opts="haem" style="width:60ch" placeholder="(optional)"></div>
+        <div class="row"><span class="l" data-l="  At end"></span><input class="f" data-k="hend" data-opts="hend" style="width:46ch"></div>
       </div>
 
       <div class="row sp"><span class="l" data-l="Other findings"></span><span class="c">(optional, one per line)</span></div>
@@ -209,7 +237,7 @@ const SEGMENTS = [
   ['L UL superior lingular segment','B4'], ['L UL inferior lingular segment','B5'],
   ['L LL superior segment','B6'], ['L LL anteromedial basal segment','B7+8'],
   ['L LL lateral basal segment','B9'], ['L LL posterior basal segment','B10'],
-  ['R ML','lobe'], ['Lingula','lobe']
+  ['RUL','lobe'], ['R ML','lobe'], ['RLL','lobe'], ['LUL','lobe'], ['Lingula','lobe'], ['LLL','lobe']
 ];
 
 const OPTS = {
@@ -225,10 +253,25 @@ const OPTS = {
     'Airways examined. Endobronchial lesion at '
   ],
   site: SEGMENTS,
-  app: ['clear', 'turbid', 'cloudy', 'blood-stained', 'progressively haemorrhagic', 'milky', 'purulent'],
+  station: [['2R','R upper paratracheal'], ['2L','L upper paratracheal'], ['4R','R lower paratracheal'],
+            ['4L','L lower paratracheal'], ['7','subcarinal'], ['10R','R hilar'], ['10L','L hilar'],
+            ['11Rs','R interlobar superior'], ['11Ri','R interlobar inferior'], ['11L','L interlobar']],
+  rose: ['On site cytotech confirmed cell adequacy', 'On site cytotech confirmed cell adequacy on the __th aspiration',
+         'ROSE: lymphocytes seen, adequate sample', 'ROSE: malignant cells seen', 'ROSE: inadequate cellularity',
+         'No ROSE available'],
+  bsed: ['IV sedation given', 'IV midazolam __mg and fentanyl __mcg given', 'topical LA only', 'GA'],
+  ebbsite: ['left main bronchus', 'right main bronchus', 'bronchus intermedius', 'trachea', 'main carina',
+            'RUL orifice', 'RML orifice', 'RLL orifice', 'LUL orifice', 'LLL orifice'],
+  tguide: ['under fluoroscopic guidance', 'under radial EBUS guidance', 'under radial EBUS and fluoroscopic guidance',
+           'without fluoroscopy'],
+  haem: ['Additional cold saline flushes of 30ml given for haemostasis', 'Topical adrenaline given for haemostasis',
+         'Bronchoscope wedged for haemostasis', 'Minimal bleeding, no intervention required'],
+  hend: ['Haemostasis achieved at end of procedure', 'Ongoing minor oozing at end of procedure'],
+  app:['clear', 'turbid', 'cloudy', 'blood-stained', 'progressively haemorrhagic', 'milky', 'purulent'],
   comp: ['No immediate complications', 'Minor bleeding, settled with cold saline',
          'Minor bleeding, settled with topical adrenaline', 'Transient desaturation, resolved with increased O2',
-         'Bronchospasm, treated with nebulised salbutamol', 'Procedure terminated early due to desaturation'],
+         'Bronchospasm, treated with nebulised salbutamol', 'Procedure terminated early due to desaturation',
+         'No pneumothorax on post-procedure fluoroscopy'],
   status: ['well', 'comfortable', 'drowsy but rousable'],
   gcs: ['full', 'E4V5M6', 'E4VTM6'],
   sats: ['88', '90', '92', '94'],
@@ -266,35 +309,73 @@ const lines = s => s.split('\n').map(x => x.trim()).filter(Boolean);
 const PROCS = {
   bronch: {
     defaults: {
-      route: 'Oral intubation', vc: 'Vocal cords moving normally',
+      rose: 'On site cytotech confirmed cell adequacy', eother: '',
+      route: 'Oral intubation', sed: 'IV sedation given', vc: 'Vocal cords moving normally',
       airways: 'Airways examined. No endobronchial lesions.',
+      ebbsite: '', ebbn: '', tsite: '', tguide: 'under fluoroscopic guidance', tn: '',
+      haem: '', hend: 'Haemostasis achieved at end of procedure',
       comp: 'No immediate complications', status: 'well', gcs: 'full', sats: '90', o2: '2L NP',
       other: '', plan: ''
     },
-    toggles: {bal: true},
-    chips: ['CXR post procedure', 'NBM 1h post procedure', 'Trace BAL results', 'Monitor for fever / haemoptysis'],
-    reset(p) { p.querySelector('.balRows').innerHTML = ''; addRow(p); },
+    toggles: {ebus: false, bal: true, ebb: false, tblb: false},
+    chips: ['CXR post procedure', 'NBM 1h post procedure', 'Trace BAL results', 'Trace EBUS TBNA cytology',
+            'Trace biopsy histology', 'CXR post TBLB to exclude pneumothorax', 'Monitor for fever / haemoptysis'],
+    reset(p) {
+      Object.keys(ROWS).forEach(k => p.querySelector(ROWS[k].box).innerHTML = '');
+      Object.keys(ROWS).forEach(k => addRow(p, k));
+    },
     onInput(p, t) {
       if (t.dataset.k === 'route' && /^via (ett|tracheostomy|lma)/i.test(t.value) &&
           field(p, 'vc').value === this.defaults.vc) field(p, 'vc').value = 'Vocal cords not visualised (intubated)';
     },
     build(p) {
       const v = k => field(p, k).value.trim();
-      const sites = [...p.querySelectorAll('.balrow')].map(r => {
+      const rowsOf = cls => [...p.querySelectorAll('.' + cls)].map(r => {
         const o = {};
         r.querySelectorAll('[data-b]').forEach(i => o[i.dataset.b] = i.value.trim());
         return o;
-      }).filter(o => o.site || o.given || o.ret);
+      });
+      const sites = rowsOf('balrow').filter(o => o.site || o.given || o.ret);
+      const stations = rowsOf('ebusrow').filter(o => o.station || o.size || o.n);
       const bal = isOn(p, 'bal') && sites.length > 0;
+      const ebus = isOn(p, 'ebus'), ebb = isOn(p, 'ebb'), tblb = isOn(p, 'tblb');
 
-      const out = [bal ? 'Bronchoscopy and BAL' : 'Bronchoscopy', ''];
-      if (v('route')) out.push(v('route'));
-      const exam = [sentence(v('vc')), v('airways')].filter(Boolean).join(' ');
-      if (exam) out.push(exam);
+      const bx = [ebb && 'endobronchial biopsy', tblb && 'transbronchial lung biopsy'].filter(Boolean);
+      const title = 'Bronchoscopy' + (bal ? ' and BAL' : '') + (bx.length ? ' with ' + bx.join(' and ') : '');
+      const intub = v('route') + (v('route') && v('sed') ? ' after ' + v('sed') : '');
+      const out = [];
+
+      if (ebus) {
+        out.push('EBUS TBNA performed first.');
+        if (intub) out.push(intub);
+        if (v('vc')) out.push(v('vc'));
+        stations.filter(s => s.size).forEach(s =>
+          out.push('Station ' + (s.station || '__') + ' LN ~' + s.size.replace(/^~/, '') + 'cm in size'));
+        out.push(...lines(v('eother')));
+        stations.forEach(s => out.push('Total ' + (s.n || '__') + ' aspiration' + (s.n === '1' ? '' : 's') +
+          ' performed to station ' + (s.station || '__')));
+        if (v('rose')) out.push(sentence(v('rose')));
+        out.push('EBUS scope withdrawn.', '');
+        out.push('Proceeded with b' + title.slice(1) + (v('route') ? ' via ' + via(v('route')) : ''));
+        if (v('airways')) out.push(v('airways'));
+      } else {
+        out.push(title, '');
+        if (intub) out.push(intub);
+        const exam = [sentence(v('vc')), v('airways')].filter(Boolean).join(' ');
+        if (exam) out.push(exam);
+      }
+
       if (bal) sites.forEach(s => {
         out.push('BAL to ' + (s.site || '___') + ' performed');
         out.push((s.given || '__') + 'ml given, ' + (s.ret || '__') + 'ml ' + (s.app ? s.app + ' ' : '') + 'returns');
       });
+      if (ebb) out.push('Total ' + (v('ebbn') || '__') + ' bites taken for endobronchial biopsy' +
+        (v('ebbsite') ? ' from ' + v('ebbsite') : '') + '.');
+      if (tblb) {
+        out.push('TBLB to ' + (v('tsite') || '___') + ' performed' + (v('tguide') ? ' ' + v('tguide') : ''));
+        out.push('Total ' + (v('tn') || '__') + ' biopsies taken.');
+      }
+      if (ebb || tblb) [v('haem'), v('hend')].filter(Boolean).forEach(x => out.push(sentence(x)));
       out.push(...lines(v('other')));
       if (v('comp')) out.push(v('comp'));
 
@@ -350,6 +431,11 @@ const PROCS = {
   }
 };
 
+function via(route) {
+  const r = route.replace(/^via\s+/i, '');
+  return /^[A-Z][a-z]/.test(r) ? r[0].toLowerCase() + r.slice(1) : r;
+}
+
 function withPlan(out, plan) {
   const items = lines(plan);
   if (items.length) out.push('', 'Plan:', ...items.map(x => '- ' + x));
@@ -384,27 +470,39 @@ function decorate(root) {
   });
 }
 
-function addRow(p) {
-  const row = document.createElement('div');
-  row.className = 'balrow';
-  row.innerHTML =
-    '<div class="row"><span class="l"></span><input class="f" data-b="site" data-opts="site" style="width:34ch" placeholder="R UL anterior segment">' +
-    '<span class="gap">  </span><button class="link rm" type="button">[remove]</button></div>' +
-    '<div class="row"><span class="l"></span><input class="f num" data-b="given" inputmode="numeric" placeholder="80">' +
-    '<span class="gap">ml given, returns </span><input class="f num" data-b="ret" inputmode="numeric" placeholder="25">' +
-    '<span class="gap">ml </span><input class="f" data-b="app" data-opts="app" style="width:26ch"></div>';
-  const ls = row.querySelectorAll('.l');
-  ls[0].textContent = pad('  Site');
-  ls[1].textContent = pad('  Instilled');
-  row.querySelector('[data-b="app"]').value = 'clear';
-  row.querySelector('.rm').onclick = () => { row.remove(); syncRows(p); render(p); };
-  p.querySelector('.balRows').appendChild(row);
+const ROWS = {
+  bal: {
+    cls: 'balrow', box: '.balRows', labels: ['  Site', '  Instilled'],
+    html: '<div class="row"><span class="l"></span><input class="f" data-b="site" data-opts="site" style="width:34ch" placeholder="R UL anterior segment">' +
+      '<span class="gap">  </span><button class="link rm" type="button">[remove]</button></div>' +
+      '<div class="row"><span class="l"></span><input class="f num" data-b="given" inputmode="numeric" placeholder="80">' +
+      '<span class="gap">ml given, returns </span><input class="f num" data-b="ret" inputmode="numeric" placeholder="25">' +
+      '<span class="gap">ml </span><input class="f" data-b="app" data-opts="app" style="width:26ch"></div>',
+    init: row => row.querySelector('[data-b="app"]').value = 'clear'
+  },
+  ebus: {
+    cls: 'ebusrow', box: '.ebusRows', labels: ['  Station', '  Size'],
+    html: '<div class="row"><span class="l"></span><input class="f" data-b="station" data-opts="station" style="width:6ch" placeholder="7">' +
+      '<span class="gap">  </span><button class="link rm" type="button">[remove]</button></div>' +
+      '<div class="row"><span class="l"></span><span class="gap">~</span><input class="f num" data-b="size" inputmode="decimal" placeholder="1.5">' +
+      '<span class="gap">cm, aspirations </span><input class="f num" data-b="n" inputmode="numeric" placeholder="4"></div>'
+  }
+};
+
+function addRow(p, kind) {
+  const k = ROWS[kind], row = document.createElement('div');
+  row.className = k.cls;
+  row.innerHTML = k.html;
+  row.querySelectorAll('.l').forEach((l, i) => l.textContent = pad(k.labels[i]));
+  if (k.init) k.init(row);
+  row.querySelector('.rm').onclick = () => { row.remove(); syncRows(p, kind); render(p); };
+  p.querySelector(k.box).appendChild(row);
   decorate(row);
-  syncRows(p);
+  syncRows(p, kind);
   return row;
 }
-function syncRows(p) {
-  const rows = p.querySelectorAll('.balrow');
+function syncRows(p, kind) {
+  const rows = p.querySelectorAll('.' + ROWS[kind].cls);
   rows.forEach(r => r.querySelector('.rm').hidden = rows.length < 2);
 }
 
@@ -413,8 +511,9 @@ function setToggle(p, t, on) {
   b.setAttribute('aria-pressed', on);
   b.textContent = on ? b.dataset.on : b.dataset.off;
   const w = p.querySelector('[data-w="' + t + '"]');
-  w.classList.toggle('off', !on);
-  w.querySelectorAll('input,button').forEach(el => el.disabled = !on);
+  w.hidden = !on;
+  w.querySelectorAll('input,button,textarea').forEach(el => el.disabled = !on);
+  p.querySelectorAll('[data-show]').forEach(el => el.hidden = !el.dataset.show.split(' ').some(x => isOn(p, x)));
 }
 
 function grow(el) {
@@ -460,8 +559,8 @@ function undoRegen() {
 function resetPanel(p) {
   const pr = proc(p);
   Object.keys(pr.defaults).forEach(k => { const f = field(p, k); f.value = pr.defaults[k]; if (f.tagName === 'TEXTAREA') grow(f); });
-  Object.keys(pr.toggles).forEach(t => setToggle(p, t, pr.toggles[t]));
   if (pr.reset) pr.reset(p);
+  Object.keys(pr.toggles).forEach(t => setToggle(p, t, pr.toggles[t]));
   Object.assign(state.get(p), {edited: false, undo: null});
   render(p);
 }
@@ -540,8 +639,7 @@ panels.forEach(p => {
     chips.appendChild(b);
   });
   p.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { setToggle(p, b.dataset.t, !isOn(p, b.dataset.t)); render(p); });
-  const add = p.querySelector('.addSite');
-  if (add) add.onclick = () => { addRow(p).querySelector('input').focus(); render(p); };
+  p.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { addRow(p, b.dataset.add).querySelector('input').focus(); render(p); });
   p.querySelector('.sepRegen').onclick = regenerate;
   p.querySelector('.sepCopy').onclick = copyNote;
 
