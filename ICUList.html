@@ -837,7 +837,7 @@
         <button class="generate secondary" id="saveBtn" type="button">Save to Inpatient List</button>
         <span class="status" id="genStatus"></span>
       </div>
-      <div class="kbd-hint" style="margin-top:8px"><b>Generate Triage Note</b> writes a full triage note and saves the patient to the Triaged Patient List. <b>Save to Inpatient List</b> skips the note and adds the patient straight to the Inpatient List. Both generate the summary and B–I objective; Save to Inpatient List also fills the job list with up to 4 overnight jobs. Press <span class="kbd">Ctrl/⌘ + Enter</span> to generate the triage note.</div>
+      <div class="kbd-hint" style="margin-top:8px"><b>Generate Triage Note</b> writes a full triage note and saves the patient to the Triaged Patient List. <b>Save to Inpatient List</b> skips the note and adds the patient straight to the Inpatient List. Both generate the summary and B–I objective; Save to Inpatient List also fills the job list with a short management plan. Press <span class="kbd">Ctrl/⌘ + Enter</span> to generate the triage note.</div>
     </div>
 
     <div class="error" id="error"></div>
@@ -1406,7 +1406,7 @@ async function runGenerate(mode) {
 
   genController = new AbortController();
   setLoading(mode, true);
-  setGenStatus(triage ? "Generating triage note + summary + objective…" : "Generating summary + objective + overnight jobs…");
+  setGenStatus(triage ? "Generating triage note + summary + objective…" : "Generating summary + objective + plan…");
   try {
     const [summarySys, objectiveSys, triageSys, jobsSys] = await Promise.all([
       loadPrompt(CONFIG.SUMMARY_PROMPT, genController.signal),
@@ -1415,7 +1415,7 @@ async function runGenerate(mode) {
       triage ? Promise.resolve(null) : loadPrompt(CONFIG.JOBS_PROMPT, genController.signal)
     ]);
 
-    // The overnight jobs need the clock so their "@ time" items land later tonight.
+    // The plan needs the clock to correct day counts and time any "@" recheck.
     const jobsMessage = "CURRENT TIME: " + new Date().toDateString() + " " + timeNow() + "\n\n" + userMessage;
     const [summary, objective, triageNote, jobs] = await Promise.all([
       callClaude(key, CONFIG.MODEL, summarySys, userMessage, CONFIG.SUMMARY_MAX_TOKENS, genController.signal),
