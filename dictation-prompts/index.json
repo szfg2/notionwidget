@@ -24,5 +24,11 @@
     "label": "Journal Entry",
     "file": "journal.txt",
     "audioPrompt": "A personal spoken diary entry, everyday conversational English."
+  },
+  {
+    "id": "meeting-minutes",
+    "label": "Meeting Minutes",
+    "file": "meeting-minutes.txt",
+    "audioPrompt": "A recorded hospital meeting with several speakers discussing clinical services, rosters, admin and plans."
   }
 ]

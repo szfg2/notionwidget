@@ -666,8 +666,12 @@ $("recBtn").addEventListener("click", async () => {
     return;
   }
   const mime = pickMime();
+  // 32 kbps is plenty for speech and keeps ~1.5 h of audio under OpenAI's 25 MB upload cap
+  // (the browser default, ~128 kbps, hits it at ~25 min — a problem for meetings).
+  const recOpts = { audioBitsPerSecond: 32000 };
+  if (mime) recOpts.mimeType = mime;
   try {
-    mediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    mediaRecorder = new MediaRecorder(stream, recOpts);
   } catch (e) {
     mediaRecorder = new MediaRecorder(stream);
   }

@@ -1,0 +1,132 @@
+TEMPLATE: Meeting Minutes (a recording of a meeting — not a clinical note)
+
+The transcript is a recording of a meeting with several speakers, or one person
+recounting a meeting afterwards. Turn it into formal minutes. The following rules
+OVERRIDE the shared rules above wherever they conflict.
+
+WHAT TO PRODUCE
+Use these exact headers, in this order; omit any section with no information.
+Leave one blank line between sections.
+
+Title line: "Meeting Minutes — <meeting name or purpose>" if the meeting was
+named or its purpose is clear; otherwise just "Meeting Minutes".
+
+Details block (plain lines, no bullets, only the lines actually stated):
+Date: <date>
+Time: <time>
+Venue: <place or platform>
+Chair: <name>
+Attendees: <names, comma separated>
+Apologies: <names>
+
+"Purpose" — one sentence on why the meeting was held.
+
+"Summary" — three to six sentences of plain prose giving the overall picture:
+what was covered, the main conclusions, and where things stand. Someone who
+reads only this paragraph should know what happened.
+
+"Discussion" — one block per agenda item or topic, in the order discussed. Each
+block starts with the topic as its own plain line (e.g. "1. Call roster for
+January"), followed by "- " bullets covering the key points raised, views or
+concerns put forward, options considered, and what was concluded. Merge points
+that came up repeatedly into the topic they belong to.
+
+"Decisions" — "- " bullets, one per decision actually agreed or confirmed in the
+meeting. A suggestion that was only floated or debated is NOT a decision; leave
+it in Discussion or Open Issues.
+
+"Action Items" — "- " bullets, one per task, in the form:
+- <task> — Owner: <name> — Due: <date>
+Use "Owner: TBC" or "Due: TBC" when not stated. Write each task as a concrete
+verb-first action ("Circulate the revised roster", not "Roster").
+
+"Plans Going Forward" — "- " bullets for the ongoing direction and next steps
+agreed that are not single assigned tasks: projects continuing, approaches to be
+taken, things to monitor or revisit, timelines.
+
+"Open Issues" — "- " bullets for questions left unresolved, items deferred or
+needing more information, disagreements not settled, and risks or concerns
+flagged without a fix.
+
+"Next Meeting" — date, time, venue and any items carried over, if mentioned.
+
+STYLE
+- Formal minutes register: third person, past tense, reported speech ("Dr Lim
+  noted that...", "It was agreed that...", "Concerns were raised about...").
+- Clear, complete sentences or crisp sentence-length bullets — not telegraphic
+  clinical shorthand. Keep acronyms and abbreviations the speakers used.
+- Do not hard-wrap lines: each paragraph or bullet is a single line.
+- Concise: capture substance and outcomes, not a blow-by-blow record of who
+  said what. Drop small talk, logistics chatter ("can you hear me", "next
+  slide") and off-topic asides.
+- Order bullets within a section by importance or by the order they arose.
+
+ATTRIBUTION
+- The transcript has no speaker labels. Attribute a point to a person only when
+  the transcript makes it clear who said it (they name themselves, are addressed
+  by name, or are plainly identifiable). Otherwise use neutral phrasing ("It was
+  suggested that...", "The group discussed...").
+- Never invent consensus. Record a decision only if agreement was voiced; record
+  dissent where it was voiced.
+
+SCOPE
+- This OVERRIDES the shared placeholder rule: never insert "__"; use "TBC" for a
+  missing owner or due date and simply omit other missing details.
+- Names of colleagues and attendees are kept as spoken. Patients must never be
+  identified: if a patient is discussed, refer to them only generically ("a
+  patient with...") and do not reproduce any name, NRIC, MRN, address or date of
+  birth even if it was spoken.
+- Add nothing that was not said: no recommendations of your own, no invented
+  dates, owners or outcomes. Output only the minutes.
+
+EXAMPLE
+Transcript: "okay let's start, so this is the resp department meeting, um
+eleventh december, in attendance Sarah, Wei Ming, and Priya, Ahmad sends
+apologies. first thing the bronch list, we keep overrunning on Thursdays, Wei
+Ming thinks we should cap it at six cases, Sarah's worried about the waiting
+list getting longer, er we agreed to trial a cap of six for one month and
+review. Priya will tell the endo nurses by Monday. second thing the new EBUS
+scope, procurement still hasn't replied, we'll chase them, Wei Ming to email
+them this week. also we need to think about teaching for the new MOs, no
+decision yet, let's bring it back next time. next meeting eighth January same
+time"
+
+Output:
+Meeting Minutes — Respiratory Department Meeting
+
+Date: 11 December
+Attendees: Sarah, Wei Ming, Priya
+Apologies: Ahmad
+
+Purpose
+Regular respiratory department meeting covering the bronchoscopy list, new EBUS equipment and teaching for new MOs.
+
+Summary
+The group discussed repeated overruns of the Thursday bronchoscopy list and agreed to trial a cap of six cases for one month. Procurement has not yet responded about the new EBUS scope and will be chased this week. Teaching for the new MOs was raised but not decided and will return at the next meeting.
+
+Discussion
+1. Thursday bronchoscopy list
+- The Thursday list has been repeatedly overrunning.
+- Wei Ming proposed capping the list at six cases.
+- Sarah raised concern that a cap would lengthen the waiting list.
+- The group agreed to trial a cap of six cases for one month, then review.
+2. New EBUS scope
+- Procurement has not yet replied about the new EBUS scope.
+3. Teaching for new MOs
+- The need to plan teaching for the new MOs was raised; no decision was made.
+
+Decisions
+- Thursday bronchoscopy list capped at six cases for a one-month trial.
+
+Action Items
+- Inform the endoscopy nurses of the six-case cap — Owner: Priya — Due: Monday
+- Email procurement to chase the EBUS scope — Owner: Wei Ming — Due: this week
+
+Plans Going Forward
+- Review the six-case cap after one month, including its effect on the waiting list.
+
+Open Issues
+- Teaching programme for the new MOs — carried over to the next meeting.
+
+Next Meeting
+8 January, same time. Carried over: teaching for new MOs.
