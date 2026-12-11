@@ -1412,6 +1412,26 @@ function ghHeaders(c) {
   if (c.token) h["Authorization"] = "Bearer " + c.token;
   return h;
 }
+// The contents API leaves out the body of files over 1 MB (encoding "none"), so
+// read those through the git blobs API. Never treat an unreadable file as empty:
+// saving that back would wipe the list.
+async function readFileText(body, c) {
+  let b64 = body.content || "";
+  if (!b64 && body.size > 0) {
+    const r = await fetch(body.git_url, { cache: "no-store", headers: ghHeaders(c) });
+    const blob = await r.json();
+    if (!r.ok) throw new Error(blob.message || ("HTTP " + r.status));
+    b64 = blob.content || "";
+  }
+  const text = decodeURIComponent(escape(atob(b64.replace(/\n/g, ""))));
+  if (body.size > 0 && !text.trim()) throw new Error("Couldn't read the saved list, so nothing was saved.");
+  return text;
+}
+function parseSaved(text, empty) {
+  if (!text.trim()) return empty;
+  try { return JSON.parse(text); }
+  catch (e) { throw new Error("The saved list is unreadable (" + e.message + "), so nothing was saved."); }
+}
 // Fetch the remote list. Returns { sha, list } — sha null if the file doesn't exist yet.
 async function getRemote() {
   const c = ghCfg();
@@ -1419,12 +1439,8 @@ async function getRemote() {
   if (res.status === 404) return { sha: null, list: [] };
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || ("HTTP " + res.status));
-  let list = [];
-  try {
-    const text = decodeURIComponent(escape(atob((data.content || "").replace(/\n/g, ""))));
-    list = text.trim() ? JSON.parse(text) : [];
-    if (!Array.isArray(list)) list = [];
-  } catch (e) { list = []; }
+  let list = parseSaved(await readFileText(data, c), []);
+  if (!Array.isArray(list)) throw new Error("The saved list is not a list, so nothing was saved.");
   return { sha: data.sha, list };
 }
 async function putRemote(list, sha, message) {
