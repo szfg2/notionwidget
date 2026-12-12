@@ -10,6 +10,7 @@
 <script src="keyvault.js"></script>
 <script src="reshome.js"></script>
 <script src="provider.js"></script>
+<script src="shots.js"></script>
 <style>
   :root {
     --bg: #191919;
@@ -820,7 +821,8 @@
 
     <div class="card">
       <span class="eyebrow">Past medical details</span>
-      <textarea class="input-box" id="pastMedical" placeholder="Background, significant PMH, baseline function, previous ICU/NIV admissions, reason for referral…"></textarea>
+      <textarea class="input-box" id="pastMedical" placeholder="Background, significant PMH, baseline function, previous ICU/NIV admissions, reason for referral… (or paste / drop screenshots and pictures)"></textarea>
+      <div class="hint">Pasted pictures stay here as thumbnails and are read when you generate. They aren't saved with the patient — crop out names, NRIC, MRN and DOB first.</div>
     </div>
 
     <div class="card">
@@ -1409,11 +1411,18 @@ async function runGenerate(mode) {
   const past = $("pastMedical").value.trim();
   const clinical = $("clinical").value.trim();
   if (!name && !location) return showError("Add a location or name (bed/initials) so the patient can be identified in the list.");
-  if (!past && !clinical) return showError("Add some past medical details or clinical data.");
+  const pastShots = shotsOf($("pastMedical"));
+  if (!past && !clinical && !pastShots.length) return showError("Add some past medical details or clinical data.");
+  const blocked = shotsBlocked(pastShots);
+  if (blocked) return showError(blocked);
   if (shotsPending) return showError("Still reading pasted screenshots — wait for them to finish.");
 
   // Only the de-identified medical content is sent to Claude — never name/location.
-  const userMessage = "PATIENT DETAILS:\n" + past + "\n\nLATEST CLINICAL DATA:\n" + clinical;
+  const caseSections = [
+    { text: "PATIENT DETAILS:\n" + (past || (pastShots.length ? "(see attached screenshots)" : "")), shots: pastShots },
+    { text: "LATEST CLINICAL DATA:\n" + clinical }
+  ];
+  const userMessage = withShots(caseSections);
   const triage = mode === "triage";
 
   genController = new AbortController();
@@ -1428,7 +1437,7 @@ async function runGenerate(mode) {
     ]);
 
     // The plan needs the clock to correct day counts and time any "@" recheck.
-    const jobsMessage = "CURRENT TIME: " + new Date().toDateString() + " " + timeNow() + "\n\n" + userMessage;
+    const jobsMessage = withShots([{ text: "CURRENT TIME: " + new Date().toDateString() + " " + timeNow() }, ...caseSections]);
     const [summary, objective, triageNote, jobs] = await Promise.all([
       callClaude(key, CONFIG.MODEL, summarySys, userMessage, CONFIG.SUMMARY_MAX_TOKENS, genController.signal),
       callClaude(key, CONFIG.MODEL, objectiveSys, userMessage, CONFIG.OBJECTIVE_MAX_TOKENS, genController.signal),
@@ -1473,6 +1482,7 @@ async function runGenerate(mode) {
         $("ptLocation").value = "";
         $("ptName").value = "";
         $("pastMedical").value = "";
+        clearShots($("pastMedical"));
         $("clinical").value = "";
       }
       setGenStatus("Done ✓ — saved to " + (triage ? "Triaged Patient List" : "Inpatient List"), true);
@@ -1618,6 +1628,10 @@ $("clinical").addEventListener("drop", (e) => {
   $("clinical").focus();
   transcribeShots(files);
 });
+
+/* Pictures in Past medical details stay as thumbnails (shots.js): sent to the
+ * model with that box's text but never saved with the patient. */
+enableShots($("pastMedical"));
 
 // Ctrl/Cmd+Enter generates the triage note
 [$("ptLocation"), $("ptName"), $("pastMedical"), $("clinical")].forEach(el => {
