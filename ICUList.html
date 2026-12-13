@@ -2980,8 +2980,10 @@ $("printBtn").addEventListener("click", () => {
     "body{font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:6pt;color:#111;margin:0;}" +
     "h1{font-size:9pt;margin:0 0 2px;}" +
     ".meta{color:#555;font-size:6pt;margin:0 0 6px;}" +
-    "table{width:100%;border-collapse:collapse;}" +
-    "th,td{border:1px solid #999;padding:3px 4px;text-align:left;vertical-align:top;}" +
+    // Fixed widths: left to itself the browser gives the summary most of the page
+    // and squeezes the job list until it sets the height of every row.
+    "table{width:100%;border-collapse:collapse;table-layout:fixed;}" +
+    "th,td{border:1px solid #999;padding:3px 4px;text-align:left;vertical-align:top;overflow-wrap:anywhere;}" +
     "th{background:#eee;font-size:5.5pt;text-transform:uppercase;letter-spacing:.05em;}" +
     "td.loc{white-space:nowrap;font-weight:600;}" +
     "td.sum{line-height:1.35;}" +
@@ -2993,7 +2995,7 @@ $("printBtn").addEventListener("click", () => {
     "<h1>" + escapeHtml(title) + "</h1>" +
     '<p class="meta">' + list.length + " patient" + (list.length === 1 ? "" : "s") + " · printed " +
       now.getDate() + "/" + (now.getMonth() + 1) + "/" + now.getFullYear() + " " + timeNow() + "</p>" +
-    "<table><thead><tr><th>Location</th><th>Name</th><th>Summarised history</th><th>Objective</th><th>Job list</th></tr></thead>" +
+    "<table><colgroup>" + [5, 7, 52, 16, 20].map(w => '<col style="width:' + w + '%">').join("") + "</colgroup><thead><tr><th>Location</th><th>Name</th><th>Summarised history</th><th>Objective</th><th>Job list</th></tr></thead>" +
     "<tbody>" + rows + "</tbody></table></body></html>";
   const frame = document.createElement("iframe");
   frame.style.position = "fixed";
