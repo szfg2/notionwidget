@@ -1209,7 +1209,7 @@ const ASK_SYSTEM =
 const CONSISTENCY_RULES =
   "CONSISTENCY ACROSS SECTIONS (overrides any section rule it conflicts with):\n" +
   "- CLINICAL_PICTURE is the single source of truth. Write it first, then derive every later section from the CLINICAL_PICTURE you have just written.\n" +
-  "- The current state must be identical in every section that mentions it: airway and O2 device or ventilator mode/settings, vasopressors and doses, GCS, sedation, feeding, RRT, lines, antimicrobials with dates and day counts, and the latest vitals, ABG and labs.\n" +
+  "- The current state must be identical in every section that mentions it: airway and O2 device or ventilator mode/settings, vasopressors and doses, GCS, sedation, feeding, RRT, lines, antimicrobials with dates and day counts, current medications and doses (as in the CLINICAL_PICTURE Medications section), and the latest vitals, ABG and labs.\n" +
   "- Never show a treatment, device or line as ongoing in one section and stopped or removed in another. If it has stopped, remove it from the current-state lines everywhere.\n" +
   "- OBJECTIVE F: use the latest completed 24h intake/output. If only a part-day total exists, label its time window.\n" +
   "- OBJECTIVE G: if the patient is tube-fed, state it with the rate (e.g. \"NBM, NG feeds 20 ml/h\"), never \"NBM\" alone.\n" +
@@ -1227,6 +1227,8 @@ const CLINICAL_PICTURE_UPDATE_SUFFIX =
   "  • Organ support changes (O2/ventilation/FiO2/PEEP in B, vasopressor/inotrope doses in C, daily net fluid balance/CRRT in F)\n" +
   "  • Rapidly trending labs/markers (CRP, PCT, WBC, Hb, Plt, Na, Cr, lactate, troponin — keep latest 3–4 dated points)\n" +
   "- RECALCULATE day counts (antibiotics, steroids, intubation, CRRT, lines) against CURRENT TIME when start/insertion dates are known. Mark stopped antibiotics or removed lines cleanly (e.g. stopped d/m or removed d/m) rather than deleting recent history.\n" +
+  "- MEDICATIONS: if LATEST UPDATES contain an active medication list (an EMR/MAR/drug-chart paste or screenshot), treat it as the current list. If it is clearly complete, REPLACE the Medications section with it: any drug in the old section that is not on the new list moves to 'Recently stopped / held' with today's date (d/m); new drugs are added with today as their start date unless a start date is shown; changed doses are marked (↑/↓ from X, d/m). If it is clearly partial (e.g. only infusions or only antibiotics), update only that group and keep the rest. A drug started, stopped or changed in a ward round note updates the Medications section the same way.\n" +
+  "- Keep each system in step with Medications: vasopressors/inotropes in C, sedation/analgesia/antiepileptics in D, insulin/steroids in E, diuretics in F, feeds/PPI/laxatives in G, antimicrobials with day counts in I, immunosuppression in J, anticoagulation/antiplatelets/VTE prophylaxis in K. A drug shown as stopped in Medications must not appear as current in any system.\n" +
   "- ADD any newly documented system (A–L) that now has data; continue OMITTING letters with no documented data.\n" +
   "- Output the FULL updated Clinical Picture in the exact format above — never output only the changes.";
 
