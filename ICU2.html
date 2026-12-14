@@ -1204,10 +1204,22 @@ const ASK_SYSTEM =
   "Use bold for key terms, nested bullets for sub-points, and a Markdown table when comparing options " +
   "(e.g. a differential). Only expand into prose if the clinician explicitly asks for detail.";
 
+// Sent with every bundled call: the A–L Clinical Picture is the single source of
+// truth and the other sections are derived from it, so they can't drift apart.
+const CONSISTENCY_RULES =
+  "CONSISTENCY ACROSS SECTIONS (overrides any section rule it conflicts with):\n" +
+  "- CLINICAL_PICTURE is the single source of truth. Write it first, then derive every later section from the CLINICAL_PICTURE you have just written.\n" +
+  "- The current state must be identical in every section that mentions it: airway and O2 device or ventilator mode/settings, vasopressors and doses, GCS, sedation, feeding, RRT, lines, antimicrobials with dates and day counts, and the latest vitals, ABG and labs.\n" +
+  "- Never show a treatment, device or line as ongoing in one section and stopped or removed in another. If it has stopped, remove it from the current-state lines everywhere.\n" +
+  "- OBJECTIVE F: use the latest completed 24h intake/output. If only a part-day total exists, label its time window.\n" +
+  "- OBJECTIVE G: if the patient is tube-fed, state it with the rate (e.g. \"NBM, NG feeds 20 ml/h\"), never \"NBM\" alone.\n" +
+  "- Before answering, silently compare OBJECTIVE, SUMMARY and IMPRESSION line by line against CLINICAL_PICTURE and correct any mismatch.\n";
+
 const CLINICAL_PICTURE_UPDATE_SUFFIX =
   "\n\n## Update mode\n" +
   "You will be given CURRENT TIME, an EXISTING CLINICAL PICTURE (already in the A–L format above), and LATEST UPDATES (text and/or attached screenshots).\n" +
   "Merge the new updates intelligently into the existing Clinical Picture:\n" +
+  "- RESOLVE conflicts between the existing sections first, in this order: LATEST UPDATES, then CLINICIAN-EDITED SECTIONS (if listed), then the most recently dated value, then the existing Clinical Picture. Fold any newer or corrected fact from the other sections into the Clinical Picture.\n" +
   "- KEEP everything still accurate and unmentioned by the updates (Age & Gender, Baseline Function, PMH, prior echo/CT/MRI/scopes, background respiratory/cardiac/neuro/endocrine/haem/rheum history and treatments, unchanged systems).\n" +
   "- APPEND any significant new events, procedures, deteriorations, escalations, or transitions with their date (d/m) to **Key Events / Timeline** — never erase prior milestones.\n" +
   "- UPDATE latest vitals, GCS/sedation, eating/NGT feed status, and latest blood/ABG/micro/imaging results.\n" +
@@ -1224,20 +1236,21 @@ const IMPRESSION_UPDATE_SUFFIX =
   "- If the updates include a new ward round note or diagnostic result that adds, clarifies, updates the trajectory of, or supersedes a diagnosis, reflect those changes clearly.\n" +
   "- Keep ongoing unchanged diagnoses intact. Drop ruled-out query differentials when clearly excluded.\n" +
   "- If the updates contain no diagnostic changes (e.g. routine vitals/labs only), keep the existing impression intact or only refresh brief status/trajectory modifiers.\n" +
+  "- Always correct any status, organ support, treatment or value that no longer matches the updated CLINICAL_PICTURE.\n" +
   "- Output the FULL updated bulleted impression list in the exact format above — never output only the changes.";
 
 const SUMMARY_UPDATE_SUFFIX =
   "\n\n## Update mode\n" +
   "You will be given CURRENT TIME, an EXISTING SUMMARY (already in the format above), and LATEST UPDATES (text and/or screenshots). " +
-  "Merge the updates into the existing summary: keep everything still accurate, update Active, Counters (recalculating day counts against CURRENT TIME) and " +
-  "Course with the new events, dates and day counts, and remove items only when the updates clearly supersede them. " +
+  "Carry over B/G, RFAI and past Course entries from the existing summary, adding new events to Course. " +
+  "REBUILD Active and Counters from the updated CLINICAL_PICTURE, recalculating day counts against CURRENT TIME: do not copy old values, doses or ongoing treatments that it no longer supports. " +
   "Output the FULL updated summary in exactly the format above — never output only the changes.";
 
 const OBJECTIVE_UPDATE_SUFFIX =
   "\n\n## Update mode\n" +
   "You will be given CURRENT TIME, an EXISTING OBJECTIVE block (already in the format above), and LATEST UPDATES (text and/or screenshots). " +
-  "For each letter, replace values with the newest data where the updates provide it; keep a letter unchanged " +
-  "when the updates say nothing about it. For B, include only the latest ABG pH, pCO2 and PaO2; for F, include only the latest " +
+  "REBUILD each letter from the latest values in the updated CLINICAL_PICTURE. Keep an existing value only when the CLINICAL_PICTURE " +
+  "has no newer value and does not contradict it. For B, include only the latest ABG pH, pCO2 and PaO2; for F, include only the latest " +
   "lactate and creatinine (\"Lact 1.7 Cr 79\"). For G, include the latest documented NBM/eating status; for I, include " +
   "the current temperature and overnight Tmax when provided and update antibiotic day counts. Show short trends oldest → newest with \" > \" only where useful (e.g. CBG). " +
   "Output the FULL updated B–I block in exactly the format above — never output only the changes.";
@@ -1430,7 +1443,8 @@ function buildBundledSystem(sections) {
     "- Start each section with its exact marker line on its own line: " + tags + "\n" +
     "- Do NOT wrap the response or any section in markdown code fences (```).\n" +
     "- Do NOT add any preamble, commentary, or closing remarks outside the sections.\n" +
-    "- Inside each section, follow that section's rules strictly (ignore any individual rule saying 'output ONLY this section', since you are outputting all " + sections.length + " sections separated by the markers above).\n";
+    "- Inside each section, follow that section's rules strictly (ignore any individual rule saying 'output ONLY this section', since you are outputting all " + sections.length + " sections separated by the markers above).\n" +
+    CONSISTENCY_RULES;
   return intro + "\n" + sections.map(s =>
     "============================================================\n" +
     "SECTION MARKER: <<<" + s.tag + ">>>\n" +
@@ -1975,15 +1989,22 @@ function editableBlock(td, div, p, field, listKey, renderFn, bumpUpdated) {
       box.remove();
       div.style.display = "";
       if (!commit || v === (p[field] || "")) return;
+      const editedAt = new Date().toISOString();
+      // Flag hand edits so the next Update carries them into the other sections.
+      const markEdited = rec => {
+        if (MERGED_SECTIONS[field]) rec.manualEdits = { ...rec.manualEdits, [field]: editedAt };
+      };
       p[field] = v;
-      if (bumpUpdated) p.updatedAt = new Date().toISOString();
+      markEdited(p);
+      if (bumpUpdated) p.updatedAt = editedAt;
       div.innerHTML = renderFn(v);
       setListStatus(listKey, "Saving…");
       mutateRemote(d => {
         const rec = d[listKey].find(x => x.id === p.id);
         if (rec) {
           rec[field] = v;
-          if (bumpUpdated) rec.updatedAt = p.updatedAt;
+          markEdited(rec);
+          if (bumpUpdated) rec.updatedAt = editedAt;
         }
         return d;
       }, "Edit ICU2 " + field + ": " + (p.name || p.location || p.id)).then(() => {
@@ -2696,6 +2717,14 @@ function setUpdState(id, state) {
   if (btn) updateSidebarIndicator(btn, p);
 }
 
+// Record field → bundle tag for the four sections an Update rewrites together.
+const MERGED_SECTIONS = {
+  clinicalPicture: "CLINICAL_PICTURE",
+  impression: "IMPRESSION",
+  summary: "SUMMARY",
+  objective: "OBJECTIVE"
+};
+
 // Shared single-patient smart-merge API call used by both per-patient Update and Batch Update.
 async function runPatientUpdateApi(before, updates, updShots, key, signal) {
   const [cpSys, impSys, summarySys, objectiveSys] = await Promise.all([
@@ -2706,6 +2735,8 @@ async function runPatientUpdateApi(before, updates, updShots, key, signal) {
   ]);
   const clock = currentClockLine();
   const updBody = updates || "(see attached screenshots)";
+  const edits = Object.entries(before.manualEdits || {})
+    .map(([field, at]) => "- " + (MERGED_SECTIONS[field] || field) + " (edited " + new Date(at).toDateString() + ")");
   const bundleSys = buildBundledSystem([
     { tag: "CLINICAL_PICTURE", prompt: cpSys + CLINICAL_PICTURE_UPDATE_SUFFIX },
     { tag: "IMPRESSION", prompt: impSys + IMPRESSION_UPDATE_SUFFIX },
@@ -2718,25 +2749,24 @@ async function runPatientUpdateApi(before, updates, updShots, key, signal) {
     { text: "EXISTING IMPRESSION:\n" + ((before.impression || "").trim() || "(none)") },
     { text: "EXISTING SUMMARY:\n" + ((before.summary || "").trim() || "(none)") },
     { text: "EXISTING OBJECTIVE:\n" + ((before.objective || "").trim() || "(none)") },
+    ...(edits.length ? [{ text: "CLINICIAN-EDITED SECTIONS (hand-corrected since the last update; trust these over the other existing sections):\n" + edits.join("\n") }] : []),
     { text: "LATEST UPDATES:\n" + updBody, shots: updShots }
   ]);
   const bundleRaw = await callClaude(key, CONFIG.MODEL, bundleSys, bundleMsg, CONFIG.BUNDLE_MAX_TOKENS, signal);
   const parsed = parseBundledOutput(bundleRaw);
-  const newCp = parsed.CLINICAL_PICTURE || "";
-  const newImp = parsed.IMPRESSION || "";
-  const newSummary = parsed.SUMMARY || "";
-  const newObjective = parsed.OBJECTIVE || "";
-  if (!newCp && !newSummary && !newObjective) throw new Error("Couldn't parse the updated sections — please retry.");
+  // All or nothing: saving some new sections beside old ones is how they drift apart.
+  const missing = Object.values(MERGED_SECTIONS).filter(tag => !parsed[tag]);
+  if (missing.length) throw new Error("Incomplete reply (missing " + missing.join(", ").replace(/_/g, " ").toLowerCase() + "). Nothing was changed — please retry.");
 
   const nowIso = new Date().toISOString();
   const t = new Date();
   const stampText = updates + (updShots.length ? (updates ? "\n" : "") + "[" + updShots.length + " screenshot" + (updShots.length === 1 ? "" : "s") + " folded into A–L]" : "");
   const stampHeader = "UPDATE " + t.getDate() + "/" + (t.getMonth() + 1) + " " + timeNow() + ":\n" + stampText;
   return {
-    clinicalPicture: (newCp || before.clinicalPicture || "").trim(),
-    impression: (newImp || before.impression || "").trim(),
-    summary: (newSummary || before.summary || "").trim(),
-    objective: (newObjective || before.objective || "").trim(),
+    clinicalPicture: parsed.CLINICAL_PICTURE,
+    impression: parsed.IMPRESSION,
+    summary: parsed.SUMMARY,
+    objective: parsed.OBJECTIVE,
     stampHeader,
     logEntry: { at: nowIso, text: updates, shotCount: updShots.length },
     nowIso
@@ -2748,6 +2778,7 @@ function applyPatientUpdate(rec, res) {
   rec.impression = res.impression;
   rec.summary = res.summary;
   rec.objective = res.objective;
+  delete rec.manualEdits;
   rec.clinical = ((rec.clinical || "").trim() ? rec.clinical.trim() + "\n\n" : "") + res.stampHeader;
   rec.updates = [...(Array.isArray(rec.updates) ? rec.updates : []), res.logEntry];
   rec.updatedAt = res.nowIso;
