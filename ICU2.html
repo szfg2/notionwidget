@@ -488,6 +488,48 @@
     background: var(--warn);
   }
   button.ip-name .ip-dot.reviewed { background: var(--accent); }
+  button.ip-name .ip-spin {
+    width: 11px; height: 11px; flex: none;
+    border: 2px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    border-top-color: var(--accent-strong);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  button.ip-name .ip-ok { flex: none; font-size: 11px; font-weight: 700; color: var(--accent-strong); line-height: 1; }
+  button.ip-name .ip-err { flex: none; font-size: 11px; font-weight: 700; color: var(--danger); line-height: 1; }
+
+  /* Batch Update mode */
+  .ghost-btn.on { color: var(--accent-strong); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .batch-bar { position: sticky; top: 10px; z-index: 20; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+  .batch-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+  .batch-card { margin-bottom: 0; padding: 13px 14px; transition: border-color .15s ease; }
+  .batch-card.filled { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+  .batch-card.is-done { border-color: var(--accent); }
+  .batch-card.is-err { border-color: var(--danger); }
+  .batch-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+  .batch-who { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .batch-loc { font-weight: 650; font-size: 14px; color: var(--accent-strong); white-space: nowrap; }
+  .batch-nm { font-size: 13.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .batch-sub { font-size: 11.5px; color: var(--faint); margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .batch-badge {
+    font-size: 11px; padding: 1px 7px; border-radius: 999px; white-space: nowrap; flex: none;
+    border: 1px solid var(--border-strong); color: var(--muted);
+  }
+  .batch-badge.filled { color: var(--accent-strong); border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .batch-badge.running { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+  .batch-badge.done { color: var(--accent-strong); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); }
+  .batch-badge.err { color: var(--danger); border-color: var(--danger); background: var(--danger-bg); }
+  textarea.batch-box { min-height: 76px; font-size: 13px; background: var(--surface-2); }
+  .batch-err { display: none; color: var(--danger); font-size: 12px; margin-top: 6px; white-space: pre-wrap; }
+  @media (max-width: 760px) {
+    .batch-grid { grid-template-columns: minmax(0, 1fr); }
+    .batch-bar { position: static; box-shadow: none; }
+  }
 
   .ip-head-bar {
     display: flex; align-items: center; justify-content: space-between;
@@ -959,6 +1001,7 @@
       <div class="gen-row">
         <button class="ghost-btn" id="inRefreshBtn" type="button">↻ Refresh</button>
         <button class="ghost-btn" id="printBtn" type="button">🖨 Print</button>
+        <button class="ghost-btn" id="batchToggleBtn" type="button">⚡ Batch Update</button>
         <span class="seg-group" id="inLocFilter">
           <button class="ghost-btn seg on" type="button" data-loc="all">All</button>
           <button class="ghost-btn seg" type="button" data-loc="icu">ICU</button>
@@ -968,10 +1011,10 @@
         <span class="status" id="inStatus"></span>
       </div>
       <div class="error" id="inError" style="margin:10px 0 0"></div>
-      <div class="out-foot">Sorted by location. Switch each patient between <b>Rounding view</b> (print layout) and <b>Clinical Picture</b> (A–L template, Impression &amp; Detailed System Plans). Amber dot = new/updated since last VS Code AI review; teal dot = reviewed. Press <b>↻ Refresh</b> after VS Code AI pushes updates to Git. Add “@ time” in Plans / Job list to pin under ⏰ Upcoming.</div>
+      <div class="out-foot">Sorted by location. Switch each patient between <b>Rounding view</b> (print layout) and <b>Clinical Picture</b> (A–L template, Impression &amp; Detailed System Plans). Use <b>⚡ Batch Update</b> to update multiple beds at once in 1 GitHub commit, or fire off per-patient updates in the background (spinner shows active beds). Amber dot = awaiting VS Code AI review; teal dot = reviewed. Press <b>↻ Refresh</b> after VS Code AI pushes to Git.</div>
     </div>
 
-    <div class="ip-grid">
+    <div class="ip-grid" id="inGrid">
       <aside class="ip-col ip-left">
         <input type="search" id="inSearch" placeholder="Search patients…" autocomplete="off" spellcheck="false">
         <div class="ip-names" id="inBody"></div>
@@ -979,6 +1022,21 @@
       </aside>
       <section class="ip-col ip-mid" id="inMid"></section>
       <aside class="ip-col ip-right" id="inTools"></aside>
+    </div>
+
+    <div id="batchWrap" style="display:none">
+      <div class="card batch-bar">
+        <div class="gen-row">
+          <button class="generate" id="batchRunBtn" type="button" disabled>Update all filled (0)</button>
+          <button class="ghost-btn" id="batchClearBtn" type="button">Clear all</button>
+          <button class="ghost-btn" id="batchBackBtn" type="button">← Back to list</button>
+          <span class="status" id="batchStatus"></span>
+        </div>
+        <div class="error" id="batchError" style="margin:10px 0 0"></div>
+        <div class="out-foot">Paste latest vitals, labs, imaging, ward round notes, or screenshots into any beds below. Filled patients run concurrently (up to 4 at a time) and save in <b>one GitHub commit</b>. Smart-merges A–L Clinical Picture, Summarised history, Objective (B–I), and Impression — leaves Plans / Job list untouched. Honors the <b>All / ICU / HD</b> filter above.</div>
+      </div>
+      <div class="batch-grid" id="batchGrid"></div>
+      <div class="empty-note" id="batchEmpty" style="display:none">No patients in this filter to update.</div>
     </div>
 
   </div>
@@ -1428,21 +1486,33 @@ async function putRemote(d, sha, message) {
   const resBody = await res.json();
   if (!res.ok) { const err = new Error(resBody.message || ("HTTP " + res.status)); err.status = res.status; throw err; }
 }
+// Serialises GitHub writes from this tab so parallel per-patient updates and
+// autosaves never collide on the same SHA. Still retries on 409/422 in case
+// another device or VS Code AI pushed in between.
+let ghWriteQueue = Promise.resolve();
+function enqueueGhWrite(fn) {
+  const run = ghWriteQueue.then(fn, fn);
+  ghWriteQueue = run.then(() => {}, () => {});
+  return run;
+}
+
 async function mutateRemote(mutator, message) {
   const c = ghCfg();
   if (!c.token) throw new Error("Set your GitHub token in Settings first.");
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const { sha, data: remote } = await getRemote();
-    const next = mutator(remote);
-    try {
-      await putRemote(next, sha, message);
-      data = next;
-      return;
-    } catch (e) {
-      if (attempt === 0 && (e.status === 409 || e.status === 422)) continue;
-      throw e;
+  return enqueueGhWrite(async () => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { sha, data: remote } = await getRemote();
+      const next = mutator(remote);
+      try {
+        await putRemote(next, sha, message);
+        data = next;
+        return;
+      } catch (e) {
+        if (attempt < 2 && (e.status === 409 || e.status === 422)) continue;
+        throw e;
+      }
     }
-  }
+  });
 }
 
 async function getRemoteList(path) {
@@ -2555,7 +2625,103 @@ function make(tag, cls, text) {
 
 let inSelId = null;
 let inViewMode = "rounding";   // "rounding" | "clinical" (shared as you browse patients)
+let batchOpen = false;
 const inPanels = new Map();
+const updStates = new Map();   // patient id -> "running" | "done" | "error"
+const batchCards = new Map();  // patient id -> { card, box, badge, err, sub, locEl, nmEl }
+
+function updateSidebarIndicator(btn, p) {
+  const host = btn.querySelector(".ip-ind");
+  if (!host) return;
+  const st = updStates.get(p.id);
+  const pending = needsAiReview(p);
+  host.innerHTML = "";
+  if (st === "running") {
+    const sp = make("span", "ip-spin");
+    sp.title = "Updating…";
+    host.appendChild(sp);
+  } else {
+    if (st === "done") {
+      const ok = make("span", "ip-ok", "✓");
+      ok.title = "Updated";
+      host.appendChild(ok);
+    } else if (st === "error") {
+      const er = make("span", "ip-err", "!");
+      er.title = "Update failed";
+      host.appendChild(er);
+    }
+    const dot = make("span", "ip-dot" + (pending ? "" : " reviewed"));
+    host.appendChild(dot);
+  }
+  btn.title = [p.location, p.name].filter(Boolean).join(" · ") +
+    (st === "running" ? " — updating…" : st === "error" ? " — update failed" : pending ? " — awaiting VS Code AI review" : " — reviewed by VS Code AI");
+}
+
+function setUpdState(id, state) {
+  if (state) updStates.set(id, state);
+  else updStates.delete(id);
+  const p = data.inpatients.find(x => x.id === id);
+  if (!p) return;
+  const btn = $("inBody").querySelector('button.ip-name[data-id="' + id + '"]');
+  if (btn) updateSidebarIndicator(btn, p);
+}
+
+// Shared single-patient smart-merge API call used by both per-patient Update and Batch Update.
+async function runPatientUpdateApi(before, updates, updShots, key, signal) {
+  const [cpSys, impSys, summarySys, objectiveSys] = await Promise.all([
+    loadPrompt(CONFIG.CLINICAL_PICTURE_PROMPT, signal),
+    loadPrompt(CONFIG.IMPRESSION_PROMPT, signal),
+    loadPrompt(CONFIG.SUMMARY_PROMPT, signal),
+    loadPrompt(CONFIG.OBJECTIVE_PROMPT, signal)
+  ]);
+  const clock = currentClockLine();
+  const updBody = updates || "(see attached screenshots)";
+  const bundleSys = buildBundledSystem([
+    { tag: "CLINICAL_PICTURE", prompt: cpSys + CLINICAL_PICTURE_UPDATE_SUFFIX },
+    { tag: "IMPRESSION", prompt: impSys + IMPRESSION_UPDATE_SUFFIX },
+    { tag: "SUMMARY", prompt: summarySys + SUMMARY_UPDATE_SUFFIX },
+    { tag: "OBJECTIVE", prompt: objectiveSys + OBJECTIVE_UPDATE_SUFFIX }
+  ]);
+  const bundleMsg = withShots([
+    { text: clock },
+    { text: "EXISTING CLINICAL PICTURE:\n" + ((before.clinicalPicture || "").trim() || "(none)") },
+    { text: "EXISTING IMPRESSION:\n" + ((before.impression || "").trim() || "(none)") },
+    { text: "EXISTING SUMMARY:\n" + ((before.summary || "").trim() || "(none)") },
+    { text: "EXISTING OBJECTIVE:\n" + ((before.objective || "").trim() || "(none)") },
+    { text: "LATEST UPDATES:\n" + updBody, shots: updShots }
+  ]);
+  const bundleRaw = await callClaude(key, CONFIG.MODEL, bundleSys, bundleMsg, CONFIG.BUNDLE_MAX_TOKENS, signal);
+  const parsed = parseBundledOutput(bundleRaw);
+  const newCp = parsed.CLINICAL_PICTURE || "";
+  const newImp = parsed.IMPRESSION || "";
+  const newSummary = parsed.SUMMARY || "";
+  const newObjective = parsed.OBJECTIVE || "";
+  if (!newCp && !newSummary && !newObjective) throw new Error("Couldn't parse the updated sections — please retry.");
+
+  const nowIso = new Date().toISOString();
+  const t = new Date();
+  const stampText = updates + (updShots.length ? (updates ? "\n" : "") + "[" + updShots.length + " screenshot" + (updShots.length === 1 ? "" : "s") + " folded into A–L]" : "");
+  const stampHeader = "UPDATE " + t.getDate() + "/" + (t.getMonth() + 1) + " " + timeNow() + ":\n" + stampText;
+  return {
+    clinicalPicture: (newCp || before.clinicalPicture || "").trim(),
+    impression: (newImp || before.impression || "").trim(),
+    summary: (newSummary || before.summary || "").trim(),
+    objective: (newObjective || before.objective || "").trim(),
+    stampHeader,
+    logEntry: { at: nowIso, text: updates, shotCount: updShots.length },
+    nowIso
+  };
+}
+
+function applyPatientUpdate(rec, res) {
+  rec.clinicalPicture = res.clinicalPicture;
+  rec.impression = res.impression;
+  rec.summary = res.summary;
+  rec.objective = res.objective;
+  rec.clinical = ((rec.clinical || "").trim() ? rec.clinical.trim() + "\n\n" : "") + res.stampHeader;
+  rec.updates = [...(Array.isArray(rec.updates) ? rec.updates : []), res.logEntry];
+  rec.updatedAt = res.nowIso;
+}
 
 function renderInpatients(list) {
   const names = $("inBody");
@@ -2563,21 +2729,27 @@ function renderInpatients(list) {
   for (const p of list) {
     const btn = make("button", "ip-name");
     btn.dataset.id = p.id;
-    const pending = needsAiReview(p);
-    btn.title = [p.location, p.name].filter(Boolean).join(" · ") +
-      (pending ? " — awaiting VS Code AI review" : " — reviewed by VS Code AI");
     btn.appendChild(make("span", "ip-loc", p.location || "—"));
     btn.appendChild(make("span", "ip-nm", p.name || "—"));
-    const dot = make("span", "ip-dot" + (pending ? "" : " reviewed"));
-    btn.appendChild(dot);
+    const ind = make("span", "ip-ind");
+    ind.style.display = "inline-flex";
+    ind.style.alignItems = "center";
+    ind.style.gap = "5px";
+    ind.style.flex = "none";
+    btn.appendChild(ind);
+    updateSidebarIndicator(btn, p);
     btn.addEventListener("click", () => showInpatient(p.id));
     names.appendChild(btn);
   }
   for (const id of [...inPanels.keys()]) {
     if (!data.inpatients.some(x => x.id === id)) inPanels.delete(id);
   }
+  for (const id of [...batchCards.keys()]) {
+    if (!data.inpatients.some(x => x.id === id)) batchCards.delete(id);
+  }
   if (!list.some(p => p.id === inSelId)) inSelId = list.length ? list[0].id : null;
   showInpatient(inSelId);
+  if (batchOpen) renderBatch(list);
 }
 
 function showInpatient(id) {
@@ -2792,81 +2964,35 @@ function inPanel(id) {
     runBtn.classList.add("is-cancel");
     runBtn.innerHTML = '<span class="spinner"></span>Cancel';
     st.textContent = "Smart-merging A–L, summary, objective & impression…";
+    setUpdState(id, "running");
     try {
-      const [cpSys, impSys, summarySys, objectiveSys] = await Promise.all([
-        loadPrompt(CONFIG.CLINICAL_PICTURE_PROMPT, updController.signal),
-        loadPrompt(CONFIG.IMPRESSION_PROMPT, updController.signal),
-        loadPrompt(CONFIG.SUMMARY_PROMPT, updController.signal),
-        loadPrompt(CONFIG.OBJECTIVE_PROMPT, updController.signal)
-      ]);
-      const before = pt();
-      const clock = currentClockLine();
-      const updBody = updates || "(see attached screenshots)";
-
-      const bundleSys = buildBundledSystem([
-        { tag: "CLINICAL_PICTURE", prompt: cpSys + CLINICAL_PICTURE_UPDATE_SUFFIX },
-        { tag: "IMPRESSION", prompt: impSys + IMPRESSION_UPDATE_SUFFIX },
-        { tag: "SUMMARY", prompt: summarySys + SUMMARY_UPDATE_SUFFIX },
-        { tag: "OBJECTIVE", prompt: objectiveSys + OBJECTIVE_UPDATE_SUFFIX }
-      ]);
-      const bundleMsg = withShots([
-        { text: clock },
-        { text: "EXISTING CLINICAL PICTURE:\n" + ((before.clinicalPicture || "").trim() || "(none)") },
-        { text: "EXISTING IMPRESSION:\n" + ((before.impression || "").trim() || "(none)") },
-        { text: "EXISTING SUMMARY:\n" + ((before.summary || "").trim() || "(none)") },
-        { text: "EXISTING OBJECTIVE:\n" + ((before.objective || "").trim() || "(none)") },
-        { text: "LATEST UPDATES:\n" + updBody, shots: updShots }
-      ]);
-
-      const bundleRaw = await callClaude(key, CONFIG.MODEL, bundleSys, bundleMsg, CONFIG.BUNDLE_MAX_TOKENS, updController.signal);
-      const parsed = parseBundledOutput(bundleRaw);
-      const newCp = parsed.CLINICAL_PICTURE || "";
-      const newImp = parsed.IMPRESSION || "";
-      const newSummary = parsed.SUMMARY || "";
-      const newObjective = parsed.OBJECTIVE || "";
-      if (!newCp && !newSummary && !newObjective) throw new Error("Couldn't parse the updated sections — please retry.");
-
+      const res = await runPatientUpdateApi(pt(), updates, updShots, key, updController.signal);
       const p = pt();
-      const nowIso = new Date().toISOString();
-      const t = new Date();
-      const stampText = updates + (updShots.length ? (updates ? "\n" : "") + "[" + updShots.length + " screenshot" + (updShots.length === 1 ? "" : "s") + " folded into A–L]" : "");
-      const stampedClinical = ((p.clinical || "").trim() ? p.clinical.trim() + "\n\n" : "") +
-        "UPDATE " + t.getDate() + "/" + (t.getMonth() + 1) + " " + timeNow() + ":\n" + stampText;
-      const logEntry = { at: nowIso, text: updates, shotCount: updShots.length };
-      const nextUpdates = [...(Array.isArray(p.updates) ? p.updates : []), logEntry];
-
-      p.clinicalPicture = (newCp || p.clinicalPicture || "").trim();
-      p.impression = (newImp || p.impression || "").trim();
-      p.summary = (newSummary || p.summary || "").trim();
-      p.objective = (newObjective || p.objective || "").trim();
-      p.clinical = stampedClinical;
-      p.updates = nextUpdates;
-      p.updatedAt = nowIso;
+      applyPatientUpdate(p, res);
       sync();
 
       st.textContent = "Saving to GitHub…";
       await mutateRemote(d => {
         const rec = d[listKey].find(x => x.id === id);
-        if (rec) {
-          rec.clinicalPicture = p.clinicalPicture;
-          rec.impression = p.impression;
-          rec.summary = p.summary;
-          rec.objective = p.objective;
-          rec.clinical = stampedClinical;
-          rec.updates = nextUpdates;
-          rec.updatedAt = nowIso;
-        }
+        if (rec) applyPatientUpdate(rec, res);
         return d;
-      }, "Update ICU2 patient: " + (p.name || p.location || id));
+      }, "Update ICU2 patient: " + (p.location || p.name || id));
       box.value = "";
       clearShots(box);
+      setUpdState(id, "done");
+      setTimeout(() => { if (updStates.get(id) === "done") setUpdState(id, null); }, 15000);
       renderList("inpatients");
       st.textContent = "Updated ✓ " + timeNow();
       st.classList.add("ok");
       setTimeout(() => { st.textContent = ""; st.classList.remove("ok"); }, 4000);
     } catch (e) {
       st.textContent = "";
-      if (e.name !== "AbortError") showUpdErr("Update failed: " + (e.message || e));
+      if (e.name === "AbortError") {
+        setUpdState(id, null);
+      } else {
+        setUpdState(id, "error");
+        showUpdErr("Update failed: " + (e.message || e));
+      }
     } finally {
       updController = null;
       runBtn.classList.remove("is-cancel");
@@ -2889,6 +3015,260 @@ function inPanel(id) {
   inPanels.set(id, c);
   return c;
 }
+
+/* ============================================================== *
+ *  Batch Update — update multiple inpatients at once (1 commit)  *
+ * ============================================================== */
+let batchController = null;
+let batchVisibleIds = [];
+
+function showBatchError(msg) { $("batchError").textContent = msg; $("batchError").style.display = "block"; }
+function clearBatchError() { $("batchError").style.display = "none"; $("batchError").textContent = ""; }
+function setBatchStatus(msg, ok) {
+  const el = $("batchStatus");
+  el.textContent = msg;
+  el.classList.toggle("ok", !!ok);
+}
+
+function batchGlimpse(p) {
+  const act = (p.summary || "").match(/\*\*Active:\*\*\s*([^\n]+)/i);
+  if (act) return act[1].trim();
+  const firstImp = (p.impression || "").split("\n").map(l => l.replace(/^[-•*\s]+/, "").trim()).find(Boolean);
+  return firstImp || (p.objective || "").split("\n")[0] || "No active summary yet";
+}
+
+function getBatchCard(p) {
+  let c = batchCards.get(p.id);
+  if (c) return c;
+
+  const card = make("div", "card batch-card");
+  card.dataset.id = p.id;
+  const head = make("div", "batch-head");
+  const who = make("div", "batch-who");
+  const locEl = make("span", "batch-loc");
+  const nmEl = make("span", "batch-nm");
+  who.appendChild(locEl);
+  who.appendChild(nmEl);
+  const badge = make("span", "batch-badge", "Idle");
+  head.appendChild(who);
+  head.appendChild(badge);
+
+  const sub = make("div", "batch-sub");
+  const box = make("textarea", "batch-box");
+  box.placeholder = "Paste latest vitals, labs, imaging, ward round notes, or screenshots…";
+  const err = make("div", "batch-err");
+
+  card.appendChild(head);
+  card.appendChild(sub);
+  card.appendChild(box);
+  card.appendChild(err);
+
+  const refreshCardState = () => {
+    const filled = !!box.value.trim() || shotsOf(box).length > 0;
+    card.classList.toggle("filled", filled);
+    if (!batchController && !card.classList.contains("is-done") && !card.classList.contains("is-err")) {
+      badge.className = "batch-badge" + (filled ? " filled" : "");
+      badge.textContent = filled ? "Ready" : "Idle";
+    }
+    updateBatchCount();
+  };
+
+  enableShots(box, refreshCardState);
+  box.addEventListener("input", () => {
+    card.classList.remove("is-done", "is-err");
+    err.style.display = "none";
+    refreshCardState();
+  });
+
+  c = { card, box, badge, err, sub, locEl, nmEl, refreshCardState };
+  batchCards.set(p.id, c);
+  return c;
+}
+
+function visibleBatchEntries() {
+  return batchVisibleIds
+    .map(id => ({ id, p: data.inpatients.find(x => x.id === id), c: batchCards.get(id) }))
+    .filter(x => x.p && x.c && (x.c.box.value.trim() || shotsOf(x.c.box).length > 0));
+}
+
+function updateBatchCount() {
+  if (batchController) return;
+  const n = visibleBatchEntries().length;
+  $("batchRunBtn").textContent = "Update all filled (" + n + ")";
+  $("batchRunBtn").disabled = n === 0;
+}
+
+function renderBatch(list) {
+  const grid = $("batchGrid");
+  grid.innerHTML = "";
+  batchVisibleIds = list.map(p => p.id);
+  $("batchEmpty").style.display = list.length ? "none" : "";
+  for (const p of list) {
+    const c = getBatchCard(p);
+    c.locEl.textContent = p.location || "—";
+    c.nmEl.textContent = p.name || "—";
+    c.sub.textContent = batchGlimpse(p);
+    c.sub.title = c.sub.textContent;
+    grid.appendChild(c.card);
+  }
+  updateBatchCount();
+}
+
+function setBatchOpen(on) {
+  batchOpen = !!on;
+  $("inGrid").style.display = batchOpen ? "none" : "";
+  $("batchWrap").style.display = batchOpen ? "" : "none";
+  $("batchToggleBtn").classList.toggle("on", batchOpen);
+  $("batchToggleBtn").textContent = batchOpen ? "← Back to list" : "⚡ Batch Update";
+  if (batchOpen) {
+    const q = (searchTerms.inpatients || "").trim().toLowerCase();
+    const all = sortedList("inpatients");
+    const searched = q ? all.filter(p => matchesSearch(p, q)) : all;
+    renderBatch(applyLocFilter("inpatients", searched));
+  }
+}
+
+$("batchToggleBtn").addEventListener("click", () => setBatchOpen(!batchOpen));
+$("batchBackBtn").addEventListener("click", () => setBatchOpen(false));
+
+$("batchClearBtn").addEventListener("click", () => {
+  if (batchController) return;
+  clearBatchError();
+  setBatchStatus("");
+  for (const c of batchCards.values()) {
+    c.box.value = "";
+    clearShots(c.box);
+    c.card.classList.remove("filled", "is-done", "is-err");
+    c.err.style.display = "none";
+    c.err.textContent = "";
+    c.badge.className = "batch-badge";
+    c.badge.textContent = "Idle";
+  }
+  updateBatchCount();
+});
+
+$("batchRunBtn").addEventListener("click", async () => {
+  if (batchController) { batchController.abort(); return; }
+  clearBatchError();
+  const key = AI.key();
+  if (!key) { $("settingsBox").open = true; return showBatchError(AI.missingKeyMsg()); }
+  if (!ghCfg().token) { $("settingsBox").open = true; return showBatchError("Set your GitHub token in Settings first."); }
+
+  const entries = visibleBatchEntries();
+  if (!entries.length) return showBatchError("Paste updates or screenshots into at least one patient first.");
+
+  const allShots = entries.flatMap(e => shotsOf(e.c.box));
+  const blocked = shotsBlocked(allShots);
+  if (blocked) return showBatchError(blocked);
+
+  batchController = new AbortController();
+  const btn = $("batchRunBtn");
+  btn.classList.add("is-cancel");
+  btn.innerHTML = '<span class="spinner"></span>Cancel';
+  btn.disabled = false;
+  $("batchClearBtn").disabled = true;
+
+  let finished = 0;
+  const total = entries.length;
+  const successes = [];
+  const failures = [];
+  const updateProgress = () => setBatchStatus("Updating " + total + " patient" + (total === 1 ? "" : "s") + "… (" + finished + "/" + total + " done)");
+  updateProgress();
+
+  // Concurrency pool of 4 so bulk rounds stay fast without tripping provider rate limits.
+  const queue = entries.slice();
+  const worker = async () => {
+    while (queue.length) {
+      if (batchController.signal.aborted) return;
+      const item = queue.shift();
+      const { id, p, c } = item;
+      const updates = c.box.value.trim();
+      const updShots = shotsOf(c.box);
+      c.card.classList.remove("is-done", "is-err");
+      c.err.style.display = "none"; c.err.textContent = "";
+      c.badge.className = "batch-badge running";
+      c.badge.textContent = "Updating…";
+      setUpdState(id, "running");
+      try {
+        const res = await runPatientUpdateApi(p, updates, updShots, key, batchController.signal);
+        successes.push({ id, label: p.location || p.name || id, res, c });
+        c.badge.className = "batch-badge done";
+        c.badge.textContent = "Saving…";
+      } catch (e) {
+        if (e.name === "AbortError") {
+          c.badge.className = "batch-badge filled";
+          c.badge.textContent = "Cancelled";
+          setUpdState(id, null);
+          return;
+        }
+        failures.push({ id, label: p.location || p.name || id, error: e.message || String(e), c });
+        c.card.classList.add("is-err");
+        c.badge.className = "batch-badge err";
+        c.badge.textContent = "Failed";
+        c.err.textContent = e.message || String(e);
+        c.err.style.display = "block";
+        setUpdState(id, "error");
+      } finally {
+        finished++;
+        updateProgress();
+      }
+    }
+  };
+
+  try {
+    await Promise.all(Array.from({ length: Math.min(4, total) }, worker));
+
+    if (successes.length) {
+      setBatchStatus("Saving " + successes.length + " updated patient" + (successes.length === 1 ? "" : "s") + " in 1 GitHub commit…");
+      const byId = new Map(successes.map(s => [s.id, s.res]));
+      await mutateRemote(d => {
+        for (const rec of d.inpatients) {
+          const res = byId.get(rec.id);
+          if (res) applyPatientUpdate(rec, res);
+        }
+        return d;
+      }, "Batch update ICU2 (" + successes.length + "): " + successes.map(s => s.label).join(", "));
+
+      for (const s of successes) {
+        s.c.box.value = "";
+        clearShots(s.c.box);
+        s.c.card.classList.remove("filled");
+        s.c.card.classList.add("is-done");
+        s.c.badge.className = "batch-badge done";
+        s.c.badge.textContent = "Updated ✓";
+        setUpdState(s.id, "done");
+        setTimeout(() => { if (updStates.get(s.id) === "done") setUpdState(s.id, null); }, 15000);
+        const panel = inPanels.get(s.id);
+        if (panel) panel.sync();
+      }
+      renderList("inpatients");
+    }
+
+    if (batchController.signal.aborted) {
+      setBatchStatus(successes.length
+        ? "Cancelled — saved " + successes.length + " completed patient" + (successes.length === 1 ? "" : "s") + " ✓"
+        : "Cancelled.", successes.length > 0);
+    } else if (failures.length) {
+      setBatchStatus("Saved " + successes.length + "/" + total + " in 1 commit — " + failures.length + " failed (kept in boxes to retry).", successes.length > 0);
+    } else {
+      setBatchStatus("Updated " + successes.length + "/" + total + " patients ✓ in 1 commit (" + timeNow() + ")", true);
+    }
+  } catch (e) {
+    setBatchStatus("");
+    showBatchError("Saving batch updates failed: " + (e.message || e));
+    for (const s of successes) {
+      s.c.card.classList.add("is-err");
+      s.c.badge.className = "batch-badge err";
+      s.c.badge.textContent = "Save failed";
+      setUpdState(s.id, "error");
+    }
+  } finally {
+    batchController = null;
+    btn.classList.remove("is-cancel");
+    $("batchClearBtn").disabled = false;
+    updateBatchCount();
+  }
+});
 
 /* ============================================================== *
  *  Case Summary Patients                                         *
