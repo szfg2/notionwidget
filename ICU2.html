@@ -288,6 +288,10 @@
     background: #161616;
   }
 
+  .note-head { display: flex; align-items: center; gap: 10px; margin-bottom: 7px; flex-wrap: wrap; }
+  .note-head input.note-title { flex: 1 1 200px; min-width: 0; font-size: 13px; font-weight: 600; padding: 5px 9px; }
+  .note-head .gen-row { flex: none; }
+
   /* ask about this patient */
   .ask-note { font-size: 12px; color: var(--faint); margin: 2px 0 12px; }
   .thread { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
@@ -586,9 +590,6 @@
   .ip-block.cp-block textarea.block-edit { min-height: 340px; font-family: var(--mono); font-size: 12.5px; }
   .ip-sec textarea.jobbox { min-height: 130px; font-size: 13px; padding: 7px 9px; background: var(--surface-2); }
   .ip-sec textarea.sysplans-box { min-height: 180px; font-size: 13px; padding: 8px 10px; background: var(--surface-2); line-height: 1.55; }
-  .note-head { display: flex; align-items: center; gap: 10px; margin-bottom: 7px; }
-  .note-head input.note-title { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; padding: 5px 9px; }
-  .note-head .gen-row { flex: none; }
   .cp-empty { color: var(--faint); font-style: italic; font-size: 13px; }
   .imp-bullets { margin: 0; padding-left: 18px; }
   .imp-bullets li { margin: 3px 0; }
@@ -885,6 +886,7 @@
     <button class="mode-tab" id="tabTri" type="button">Triaged Patient List</button>
     <button class="mode-tab" id="tabCsl" type="button">Case Summary Patients</button>
     <button class="mode-tab" id="tabTexts" type="button">Commonly Used Texts</button>
+    <button class="mode-tab" id="tabNotes" type="button">Notes</button>
   </div>
 
   <!-- =========================  CREATE NEW PATIENT  ========================= -->
@@ -1130,6 +1132,29 @@
 
   </div>
 
+  <!-- =========================  NOTES  ========================= -->
+  <div id="notesTab" style="display:none">
+
+    <div class="card">
+      <div class="ref-tools">
+        <input type="text" id="notesSearch" placeholder="Search your notes" autocomplete="off" spellcheck="false">
+        <button class="ghost-btn" id="notesAdd" type="button">+ Add note</button>
+        <button class="ghost-btn" id="notesRefresh" type="button">↻ Refresh</button>
+        <span class="status" id="notesStatus"></span>
+        <span class="ref-count" id="notesCount"></span>
+      </div>
+      <div class="error" id="notesError" style="margin:10px 0 0"></div>
+    </div>
+
+    <div id="notesBody"></div>
+    <div class="empty-note" id="notesEmpty" style="display:none"></div>
+
+    <div class="card">
+      <div class="out-foot">Edits autosave to <code>icu2-notes.json</code> in your private patient-data repo, across all your devices. Notes are not sent to the AI.</div>
+    </div>
+
+  </div>
+
 </div>
 
 <!-- floating quick-jump index (left edge) -->
@@ -1292,7 +1317,8 @@ const TABS = {
   in: ["tabIn", "inTab"],
   tri: ["tabTri", "triTab"],
   csl: ["tabCsl", "cslTab"],
-  texts: ["tabTexts", "textsTab"]
+  texts: ["tabTexts", "textsTab"],
+  notes: ["tabNotes", "notesTab"]
 };
 function setTab(t) {
   for (const [k, [btn, panel]] of Object.entries(TABS)) {
@@ -1303,6 +1329,7 @@ function setTab(t) {
   document.querySelector(".wrap").classList.toggle("full", isList);
   if (isList && get(K.ghToken)) loadPatients(true);
   if (t === "texts") { sizeAllTexts(); loadTexts(true); }
+  if (t === "notes") { renderNotes(); loadNotes(); }
   refreshPatNav();
 }
 for (const [k, [btn]] of Object.entries(TABS)) $(btn).addEventListener("click", () => setTab(k));
@@ -1554,8 +1581,6 @@ async function mutateRemoteList(path, mutator, message) {
 
 function upsertByName(list, record) {
   const k = (record.name || "").trim().toLowerCase();
-  const old = k && list.find(x => x.id !== record.id && (x.name || "").trim().toLowerCase() === k);
-  if (old && Array.isArray(old.notes) && old.notes.length && !Array.isArray(record.notes)) record.notes = old.notes;
   return [record, ...list.filter(x => !k || (x.name || "").trim().toLowerCase() !== k)];
 }
 
@@ -2085,8 +2110,7 @@ function renderLocCounts(list) {
 
 function matchesSearch(p, q) {
   return ["location", "name", "summary", "objective", "clinicalPicture", "impression", "systemPlans", "jobs", "triageNote", "pastMedical", "clinical", "concern", "caseSummary"]
-    .some(f => (p[f] || "").toLowerCase().includes(q)) ||
-    notesOf(p).some(n => ((n.title || "") + "\n" + (n.body || "")).toLowerCase().includes(q));
+    .some(f => (p[f] || "").toLowerCase().includes(q));
 }
 
 function renderList(listKey) {
@@ -2630,7 +2654,7 @@ function make(tag, cls, text) {
 }
 
 let inSelId = null;
-let inViewMode = "rounding";   // "rounding" | "clinical" | "notes" (shared as you browse patients)
+let inViewMode = "rounding";   // "rounding" | "clinical" (shared as you browse patients)
 let batchOpen = false;
 const inPanels = new Map();
 const updStates = new Map();   // patient id -> "running" | "done" | "error"
@@ -2777,113 +2801,6 @@ function showInpatient(id) {
     mid.appendChild(c.notePane);
     right.appendChild(c.toolsPane);
   }
-  if (inViewMode === "notes") c.sizeNotes();
-}
-
-/* ---- Patient notes: titled free-text boxes saved as notes[] on the patient ---- */
-const noteDrafts = new Map();    // note id -> { pid, note } typed here but not yet confirmed on GitHub
-const noteTimers = new Map();
-const deletedNotes = new Set();
-
-function notesOf(p) {
-  const saved = (Array.isArray(p.notes) ? p.notes : []).filter(n => n && n.id && !deletedNotes.has(n.id));
-  const list = saved.map(n => noteDrafts.has(n.id) ? noteDrafts.get(n.id).note : n);
-  for (const { pid, note } of noteDrafts.values()) {
-    if (pid === p.id && !saved.some(n => n.id === note.id)) list.push(note);
-  }
-  return list;
-}
-function newNoteDraft(pid, title) {
-  const note = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), title: title || "", body: "" };
-  noteDrafts.set(note.id, { pid, note });
-  return note;
-}
-function queueNoteSave(pid, note, stat) {
-  noteDrafts.set(note.id, { pid, note });
-  const say = (msg, ok) => { stat.textContent = msg; stat.classList.toggle("ok", !!ok); };
-  clearTimeout(noteTimers.get(note.id));
-  say("Editing…");
-  noteTimers.set(note.id, setTimeout(async () => {
-    noteTimers.delete(note.id);
-    say("Saving…");
-    try {
-      await mutateRemote(d => {
-        const rec = d.inpatients.find(x => x.id === pid);
-        if (!rec) throw new Error("this patient is no longer on the list");
-        const notes = Array.isArray(rec.notes) ? rec.notes : [];
-        rec.notes = notes.some(n => n.id === note.id) ? notes.map(n => n.id === note.id ? note : n) : [...notes, note];
-        return d;
-      }, "Update ICU2 patient notes");
-      if ((noteDrafts.get(note.id) || {}).note === note) {
-        noteDrafts.delete(note.id);
-        say("Saved ✓ " + timeNow(), true);
-      }
-    } catch (e) {
-      say("Not saved: " + (e.message || e) + ". Edit again to retry.");
-    }
-  }, 1500));
-}
-async function removeNote(pid, nid) {
-  clearTimeout(noteTimers.get(nid));
-  noteTimers.delete(nid);
-  noteDrafts.delete(nid);
-  deletedNotes.add(nid);
-  try {
-    await mutateRemote(d => {
-      const rec = d.inpatients.find(x => x.id === pid);
-      if (rec && Array.isArray(rec.notes)) rec.notes = rec.notes.filter(n => n.id !== nid);
-      return d;
-    }, "Delete ICU2 patient note");
-    setListStatus("inpatients", "Note deleted ✓", true);
-  } catch (e) {
-    deletedNotes.delete(nid);
-    showListError("inpatients", "Couldn't delete the note: " + (e.message || e));
-    renderList("inpatients");
-  }
-}
-function noteCard(pid, nid, rerender) {
-  const card = make("div", "card ip-sec");
-  card.dataset.id = nid;
-  const head = make("div", "note-head");
-  const title = make("input", "note-title");
-  title.type = "text";
-  title.placeholder = "Title";
-  title.setAttribute("aria-label", "Note title");
-  const tools = make("div", "gen-row");
-  const stat = make("span", "status");
-  const copyBtn = make("button", "ghost-btn", "Copy");
-  const delBtn = make("button", "ghost-btn danger", "Delete");
-  [stat, copyBtn, delBtn].forEach(el => tools.appendChild(el));
-  head.appendChild(title);
-  head.appendChild(tools);
-  const box = make("textarea", "text-block");
-  box.spellcheck = false;
-  box.placeholder = "Type or paste notes for this patient. Saves as you type.";
-  box.setAttribute("aria-label", "Note text");
-  card.appendChild(head);
-  card.appendChild(box);
-
-  const edited = () => {
-    copyBtn.disabled = !box.value.trim();
-    queueNoteSave(pid, { id: nid, title: title.value, body: box.value }, stat);
-  };
-  title.addEventListener("input", edited);
-  box.addEventListener("input", () => { autoSizeText(box); edited(); });
-  copyBtn.addEventListener("click", () => copyText(box.value, copyBtn));
-  delBtn.addEventListener("click", () => {
-    if (box.value.trim() && !confirm("Delete this note? This removes it on all devices.")) return;
-    removeNote(pid, nid);
-    rerender();
-  });
-
-  card._fill = n => {
-    if (document.activeElement !== title) title.value = n.title || "";
-    if (document.activeElement !== box) box.value = n.body || "";
-    copyBtn.disabled = !box.value.trim();
-  };
-  card._size = () => autoSizeText(box);
-  card._box = box;
-  return card;
 }
 
 function inPanel(id) {
@@ -2892,7 +2809,7 @@ function inPanel(id) {
   const listKey = "inpatients";
   const pt = () => data.inpatients.find(x => x.id === id) || { id };
 
-  // --- middle pane: header + tab switcher (Rounding view | Clinical Picture | Notes) ---
+  // --- middle pane: header + two-tab switcher (Rounding view | Clinical Picture) ---
   const notePane = make("div");
 
   const headBar = make("div", "ip-head-bar");
@@ -2906,10 +2823,8 @@ function inPanel(id) {
   const viewSwitch = make("div", "ip-view-switch");
   const btnRound = make("button", "ip-view-btn", "Rounding view");
   const btnClin = make("button", "ip-view-btn", "Clinical Picture");
-  const btnNotes = make("button", "ip-view-btn", "Notes");
   viewSwitch.appendChild(btnRound);
   viewSwitch.appendChild(btnClin);
-  viewSwitch.appendChild(btnNotes);
 
   headBar.appendChild(head);
   headBar.appendChild(viewSwitch);
@@ -2974,47 +2889,18 @@ function inPanel(id) {
   logCard.appendChild(logDetails);
   clinPane.appendChild(logCard);
 
-  // ---- Tab 3: Notes (titled free-text boxes) ----
-  const notesPane = make("div");
-  const notesHost = make("div");
-  const addNoteBtn = make("button", "ghost-btn", "+ Add note");
-  const notesFoot = make("div", "out-foot", "Notes stay with this patient and save to GitHub as you type. They are not printed or sent to the AI.");
-  [notesHost, addNoteBtn, notesFoot].forEach(el => notesPane.appendChild(el));
-  const sizeNotes = () => { for (const card of notesHost.children) card._size(); };
-  const renderNotes = () => {
-    const p = pt();
-    if (!notesOf(p).length) newNoteDraft(id, "Notes");
-    const notes = notesOf(p);
-    const cards = new Map([...notesHost.children].map(card => [card.dataset.id, card]));
-    notes.forEach((n, i) => {
-      const card = cards.get(n.id) || noteCard(id, n.id, renderNotes);
-      cards.delete(n.id);
-      if (notesHost.children[i] !== card) notesHost.insertBefore(card, notesHost.children[i] || null);
-      card._fill(n);
-    });
-    for (const card of cards.values()) card.remove();
-    sizeNotes();
-  };
-  addNoteBtn.addEventListener("click", () => {
-    const n = newNoteDraft(id, "");
-    renderNotes();
-    notesHost.querySelector('[data-id="' + n.id + '"] .note-title').focus();
-  });
-
   notePane.appendChild(roundPane);
   notePane.appendChild(clinPane);
-  notePane.appendChild(notesPane);
 
   const applyView = () => {
-    for (const [mode, btn, pane] of [["rounding", btnRound, roundPane], ["clinical", btnClin, clinPane], ["notes", btnNotes, notesPane]]) {
-      btn.classList.toggle("active", inViewMode === mode);
-      pane.style.display = inViewMode === mode ? "" : "none";
-    }
-    if (inViewMode === "notes") renderNotes();
+    const isRound = inViewMode === "rounding";
+    btnRound.classList.toggle("active", isRound);
+    btnClin.classList.toggle("active", !isRound);
+    roundPane.style.display = isRound ? "" : "none";
+    clinPane.style.display = isRound ? "none" : "";
   };
   btnRound.addEventListener("click", () => { inViewMode = "rounding"; applyView(); });
   btnClin.addEventListener("click", () => { inViewMode = "clinical"; applyView(); });
-  btnNotes.addEventListener("click", () => { inViewMode = "notes"; applyView(); });
 
   const sumRender = v => summaryHtml(v || "") || "—";
   const editing = host => !!host.querySelector("input, textarea");
@@ -3155,7 +3041,7 @@ function inPanel(id) {
   delBtn.addEventListener("click", () => deletePatient(pt(), listKey, delBtn));
   toolsPane.appendChild(delBtn);
 
-  c = { notePane, toolsPane, sync, sizeNotes };
+  c = { notePane, toolsPane, sync };
   inPanels.set(id, c);
   return c;
 }
@@ -3966,6 +3852,173 @@ function queueTextSave(id, value, stat) {
 
 $("textsSearch").addEventListener("input", applyTextSearch);
 $("textsRefresh").addEventListener("click", () => loadTexts(false));
+
+/* ============================================================== *
+ *  Notes — titled free-text boxes (icu2-notes.json)              *
+ * ============================================================== */
+const NOTES_PATH = "icu2-notes.json";
+let savedNotes = [];
+let notesLoaded = false;
+const noteDrafts = new Map();    // note id -> note typed here but not yet confirmed on GitHub
+const noteTimers = new Map();
+const deletedNotes = new Set();
+
+function allNotes() {
+  const saved = savedNotes.filter(n => n && n.id && !deletedNotes.has(n.id));
+  return [
+    ...saved.map(n => noteDrafts.get(n.id) || n),
+    ...[...noteDrafts.values()].filter(d => !saved.some(n => n.id === d.id))
+  ];
+}
+function showNotesError(msg) {
+  $("notesError").textContent = msg || "";
+  $("notesError").style.display = msg ? "block" : "none";
+}
+function setNotesStatus(msg, ok) {
+  $("notesStatus").textContent = msg;
+  $("notesStatus").classList.toggle("ok", !!ok);
+}
+
+function noteCard(nid) {
+  const card = make("div", "card");
+  card.dataset.id = nid;
+  const head = make("div", "note-head");
+  const title = make("input", "note-title");
+  title.type = "text";
+  title.placeholder = "Title";
+  title.setAttribute("aria-label", "Note title");
+  const tools = make("div", "gen-row");
+  const stat = make("span", "status");
+  const copyBtn = make("button", "ghost-btn", "Copy");
+  const delBtn = make("button", "ghost-btn danger", "Delete");
+  [stat, copyBtn, delBtn].forEach(el => tools.appendChild(el));
+  head.appendChild(title);
+  head.appendChild(tools);
+  const box = make("textarea", "text-block");
+  box.spellcheck = false;
+  box.placeholder = "Type or paste your notes. Saves as you type.";
+  box.setAttribute("aria-label", "Note text");
+  card.appendChild(head);
+  card.appendChild(box);
+
+  const edited = () => {
+    copyBtn.disabled = !box.value.trim();
+    queueNoteSave({ id: nid, title: title.value, body: box.value }, stat);
+  };
+  title.addEventListener("input", edited);
+  box.addEventListener("input", () => { autoSizeText(box); edited(); });
+  copyBtn.addEventListener("click", () => copyText(box.value, copyBtn));
+  delBtn.addEventListener("click", () => {
+    if ((box.value.trim() || title.value.trim()) && !confirm("Delete this note? This removes it on all devices.")) return;
+    deleteNote(nid);
+  });
+
+  card._box = box;
+  card._title = title;
+  card._fill = n => {
+    if (document.activeElement !== title) title.value = n.title || "";
+    if (document.activeElement !== box) box.value = n.body || "";
+    copyBtn.disabled = !box.value.trim();
+  };
+  return card;
+}
+
+function renderNotes() {
+  const host = $("notesBody");
+  const cards = new Map([...host.children].map(card => [card.dataset.id, card]));
+  allNotes().forEach((n, i) => {
+    const card = cards.get(n.id) || noteCard(n.id);
+    cards.delete(n.id);
+    if (host.children[i] !== card) host.insertBefore(card, host.children[i] || null);
+    card._fill(n);
+  });
+  for (const card of cards.values()) card.remove();
+  applyNoteSearch();
+}
+
+function applyNoteSearch() {
+  const q = $("notesSearch").value.trim().toLowerCase();
+  const cards = [...$("notesBody").children];
+  let shown = 0;
+  for (const card of cards) {
+    const hit = !q || (card._title.value + "\n" + card._box.value).toLowerCase().includes(q);
+    card.style.display = hit ? "" : "none";
+    if (hit) { shown++; autoSizeText(card._box); }
+  }
+  $("notesEmpty").textContent = cards.length ? "No note matches that search." : "No notes yet. Press + Add note to start one.";
+  $("notesEmpty").style.display = shown || !(notesLoaded || cards.length) ? "none" : "";
+  $("notesCount").textContent = !cards.length ? ""
+    : q ? shown + " of " + cards.length + " notes"
+    : cards.length + (cards.length === 1 ? " note" : " notes");
+}
+
+async function loadNotes() {
+  if (!get(K.ghToken)) { setNotesStatus("Add your GitHub token in Settings to sync notes."); return; }
+  setNotesStatus("Loading…");
+  try {
+    savedNotes = (await getRemoteList(NOTES_PATH)).list;
+    notesLoaded = true;
+    renderNotes();
+    setNotesStatus("Synced " + timeNow(), true);
+    showNotesError("");
+  } catch (e) {
+    setNotesStatus("");
+    showNotesError("Couldn't load your notes: " + (e.message || e));
+  }
+}
+
+function saveNotes(mutator, message) {
+  return enqueueGhWrite(async () => { savedNotes = await mutateRemoteList(NOTES_PATH, mutator, message); });
+}
+
+function queueNoteSave(note, stat) {
+  noteDrafts.set(note.id, note);
+  const say = (msg, ok) => { stat.textContent = msg; stat.classList.toggle("ok", !!ok); };
+  clearTimeout(noteTimers.get(note.id));
+  say("Editing…");
+  noteTimers.set(note.id, setTimeout(async () => {
+    noteTimers.delete(note.id);
+    say("Saving…");
+    try {
+      await saveNotes(list => list.some(n => n.id === note.id)
+        ? list.map(n => n.id === note.id ? note : n)
+        : [...list, note], "Update ICU2 notes");
+      if (noteDrafts.get(note.id) === note) {
+        noteDrafts.delete(note.id);
+        say("Saved ✓ " + timeNow(), true);
+      }
+    } catch (e) {
+      say("Not saved: " + (e.message || e) + ". Edit again to retry.");
+    }
+  }, 1500));
+}
+
+async function deleteNote(nid) {
+  clearTimeout(noteTimers.get(nid));
+  noteTimers.delete(nid);
+  noteDrafts.delete(nid);
+  deletedNotes.add(nid);
+  renderNotes();
+  try {
+    await saveNotes(list => list.filter(n => n.id !== nid), "Delete ICU2 note");
+    setNotesStatus("Deleted ✓", true);
+    showNotesError("");
+  } catch (e) {
+    deletedNotes.delete(nid);
+    renderNotes();
+    showNotesError("Couldn't delete the note: " + (e.message || e));
+  }
+}
+
+$("notesAdd").addEventListener("click", () => {
+  const note = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), title: "", body: "" };
+  noteDrafts.set(note.id, note);
+  $("notesSearch").value = "";
+  renderNotes();
+  $("notesBody").lastElementChild._title.focus();
+});
+$("notesSearch").addEventListener("input", applyNoteSearch);
+$("notesRefresh").addEventListener("click", loadNotes);
 
 /* ============================================================== *
  *  Init                                                          *
