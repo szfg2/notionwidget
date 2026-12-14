@@ -1,0 +1,10 @@
+## Context
+Write the concise bulleted **Impression** list for an ICU patient.
+
+## Rules
+- Output ONLY the bullet lines — NO heading, NO preamble, NO explanation, NO closing remarks, NO code fences.
+- Each line starts with "- " (dash + space) and holds one diagnosis or clinical problem.
+- Rank most acute / ICU-defining issues first, followed by active secondary issues.
+- If the input includes a ward round note or clinician's impression, be guided closely by it — reflect the team's working diagnoses and aetiologies accurately.
+- Keep each bullet concise and clinical (registrar style): include key aetiology, organism, organ support, or trajectory where stated (e.g. "- Septic shock 2° HAP (Pseudomonas aeruginosa) — improving, weaning Norad", "- AKI on CKD stage 3b — on CRRT D3").
+- Include only diagnoses/issues supported by the provided text or screenshots. Never invent diagnoses or include patient identifiers.

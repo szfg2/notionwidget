@@ -1,0 +1,3592 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ICU2 — Structured ICU Patient List</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<script src="marked.min.js"></script>
+<script src="keyvault.data.js"></script>
+<script src="keyvault.js"></script>
+<script src="reshome.js"></script>
+<script src="provider.js"></script>
+<script src="shots.js"></script>
+<style>
+  :root {
+    --bg: #191919;
+    --surface: #1f1f1f;
+    --surface-2: #242424;
+    --border: #333230;
+    --border-strong: #3f3d3a;
+    --text: #e9e7e4;
+    --muted: #8d8a86;
+    --faint: #6b6764;
+    --accent: #5fb8a0;
+    --accent-strong: #74cdb4;
+    --accent-ink: #0e1815;
+    --danger: #e0876a;
+    --danger-bg: #2a1d18;
+    --warn: #c9a24b;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Menlo", "Cascadia Code", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 20px 64px; }
+  .wrap.full { max-width: none; }
+
+  header.app { margin-bottom: 22px; }
+  .head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  h1 { font-size: 19px; font-weight: 650; letter-spacing: -0.01em; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0; }
+  .sub a { color: var(--accent-strong); }
+
+  .eyebrow {
+    display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--faint); margin: 0 0 7px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  label.lbl { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+
+  input[type="password"], input[type="text"], input[type="search"], textarea, select {
+    width: 100%;
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-family: var(--sans);
+    font-size: 14px;
+    outline: none;
+    transition: border-color .12s ease, box-shadow .12s ease;
+  }
+  select { cursor: pointer; }
+  input:focus, textarea:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  textarea { resize: vertical; line-height: 1.5; }
+  textarea.input-box { min-height: 92px; }
+
+  .row2 { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row2 .field { flex: 1 1 220px; min-width: 0; }
+
+  .hint { font-size: 12px; color: var(--faint); margin-top: 5px; }
+
+  .ghost-btn {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+    padding: 5px 10px;
+    font-size: 12.5px;
+    cursor: pointer;
+    font-family: var(--sans);
+    transition: color .12s, border-color .12s;
+    white-space: nowrap;
+  }
+  .ghost-btn:hover { color: var(--text); border-color: var(--muted); }
+  .ghost-btn.danger:hover { color: var(--danger); border-color: var(--danger); }
+  .seg-group { display: inline-flex; gap: 4px; }
+  .ghost-btn.seg.on { color: var(--accent); border-color: var(--accent); }
+  .copied { color: var(--accent) !important; border-color: var(--accent) !important; }
+
+  /* settings — compact pill in the header, opens as a dropdown panel */
+  details.settings { position: relative; flex: none; }
+  details.settings summary {
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    font-size: 12.5px;
+    color: var(--muted);
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+    padding: 5px 11px;
+    white-space: nowrap;
+    transition: color .12s, border-color .12s;
+  }
+  details.settings summary:hover { color: var(--text); border-color: var(--muted); }
+  details.settings[open] summary { color: var(--accent-strong); border-color: var(--accent); }
+  details.settings summary::-webkit-details-marker { display: none; }
+  .settings-grid {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    width: min(560px, calc(100vw - 40px));
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    padding: 16px;
+    z-index: 50;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
+  }
+  .settings-grid label.lbl { margin-top: 10px; }
+
+  .head-tools { position: relative; display: flex; gap: 8px; align-items: flex-start; flex: none; }
+  .head-tools details.settings { position: static; }
+  .tools-grid { width: min(420px, calc(100vw - 40px)); padding: 12px; }
+  .tool-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tool-list .ghost-btn.on { color: var(--accent-strong); border-color: var(--accent); }
+  .tool-panel { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .tool-panel h3 { margin: 0 0 2px; font-size: 13.5px; font-weight: 650; }
+  .tool-panel .hint { margin-top: 0; margin-bottom: 10px; }
+  .ibw-in { display: flex; gap: 10px; align-items: flex-end; }
+  .ibw-in .field { flex: 1 1 auto; }
+  .ibw-in input[type="number"] {
+    width: 100%; background: var(--surface-2); color: var(--text);
+    border: 1px solid var(--border-strong); border-radius: 7px;
+    padding: 7px 9px; font: 14px var(--sans);
+  }
+  .ibw-in input[type="number"]:focus { outline: none; border-color: var(--accent); }
+  .ibw-out { margin-top: 12px; }
+  .ibw-pbw { font-size: 13px; color: var(--muted); }
+  .ibw-pbw b { font-family: var(--mono); font-size: 20px; color: var(--accent-strong); font-weight: 650; margin-right: 4px; }
+  .vt-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+  .vt-table th, .vt-table td { border: 1px solid var(--border); padding: 5px 8px; text-align: center; }
+  .vt-table th { color: var(--muted); font-weight: 550; background: var(--surface-2); font-size: 12px; }
+  .vt-table td { font-family: var(--mono); }
+  .vt-table .lpv { color: var(--accent-strong); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .ibw-warn { color: var(--warn); font-size: 12px; margin-top: 6px; }
+  .pill { font-size: 12px; color: var(--muted); }
+
+  /* de-id reminder */
+  .deid {
+    display: flex; gap: 9px; align-items: flex-start;
+    font-size: 12.5px; color: var(--warn);
+    margin: -4px 2px 12px;
+  }
+  .deid .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-top: 6px; flex: none; }
+
+  /* tabs */
+  .mode-tabs { display: flex; gap: 6px; margin: 0 0 18px; flex-wrap: wrap; }
+  .mode-tab {
+    background: var(--surface);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 550;
+    font-family: var(--sans);
+    cursor: pointer;
+    transition: color .12s, border-color .12s, background .12s;
+  }
+  .mode-tab:hover { color: var(--text); }
+  .mode-tab.active {
+    color: var(--accent-strong);
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  }
+
+  /* generate button */
+  button.generate {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: none;
+    border-radius: 8px;
+    padding: 10px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: var(--sans);
+    cursor: pointer;
+    height: 38px;
+    display: inline-flex; align-items: center; gap: 9px;
+    transition: background .12s ease, transform .06s ease;
+    white-space: nowrap;
+  }
+  button.generate:hover:not(:disabled) { background: var(--accent-strong); }
+  button.generate:active:not(:disabled) { transform: translateY(1px); }
+  button.generate:disabled { opacity: .5; cursor: not-allowed; }
+  button.generate.is-cancel { background: var(--danger); color: var(--accent-ink); }
+  button.generate.secondary {
+    background: transparent;
+    color: var(--accent-strong);
+    border: 1px solid var(--accent);
+  }
+  button.generate.secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  button.generate.secondary.is-cancel { background: var(--danger); color: var(--accent-ink); border-color: var(--danger); }
+
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid color-mix(in srgb, var(--accent-ink) 35%, transparent);
+    border-top-color: var(--accent-ink);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+  .gen-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  input.search-input {
+    width: auto;
+    flex: 0 1 240px;
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+  .status { font-size: 12.5px; color: var(--muted); min-height: 18px; }
+  .status.ok { color: var(--accent); }
+
+  .kbd-hint { font-size: 11px; color: var(--faint); }
+  .kbd {
+    font-family: var(--mono); font-size: 10.5px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 4px; padding: 1px 5px;
+  }
+
+  .error {
+    display: none;
+    background: var(--danger-bg);
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+    color: var(--danger);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    margin-bottom: 16px;
+    white-space: pre-wrap;
+  }
+
+  /* output */
+  .out-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+  .out-head .eyebrow { margin: 0; }
+  textarea.output {
+    min-height: 360px;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.55;
+    background: #161616;
+  }
+  .out-foot { font-size: 11.5px; color: var(--faint); margin-top: 7px; }
+
+  /* commonly used texts */
+  .ref-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .ref-tools input[type="text"] { flex: 1 1 240px; max-width: 360px; font-size: 13px; padding: 7px 10px; }
+  .ref-count { font-size: 12px; color: var(--faint); }
+  textarea.text-block {
+    min-height: 150px;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.55;
+    background: #161616;
+  }
+
+  /* ask about this patient */
+  .ask-note { font-size: 12px; color: var(--faint); margin: 2px 0 12px; }
+  .thread { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+  .thread:empty { display: none; }
+  .msg { border-radius: 8px; padding: 9px 12px; font-size: 13.5px; line-height: 1.5; }
+  .msg.user { background: var(--surface-2); border: 1px solid var(--border); white-space: pre-wrap; }
+  .msg.assistant { background: #14211d; border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); }
+  .msg .who { display: block; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin-bottom: 4px; }
+  .msg.assistant .who { color: var(--accent); }
+  .ask-row { display: flex; gap: 10px; align-items: flex-end; }
+  .ask-row .field { flex: 1 1 auto; min-width: 0; }
+  textarea.ask-input { min-height: 56px; }
+  .ask-error { display: none; color: var(--danger); font-size: 12.5px; margin-bottom: 10px; white-space: pre-wrap; }
+
+  .md > :first-child { margin-top: 0; }
+  .md > :last-child { margin-bottom: 0; }
+  .md p { margin: 0 0 8px; }
+  .md ul, .md ol { margin: 4px 0 8px; padding-left: 20px; }
+  .md li { margin: 2px 0; }
+  .md li > ul, .md li > ol { margin: 2px 0; }
+  .md strong { color: var(--accent-strong); font-weight: 650; }
+  .md h1, .md h2, .md h3, .md h4 { margin: 10px 0 6px; line-height: 1.3; font-weight: 650; }
+  .md h1 { font-size: 16px; } .md h2 { font-size: 15px; } .md h3 { font-size: 14px; } .md h4 { font-size: 13.5px; }
+  .md code { font-family: var(--mono); font-size: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
+  .md a { color: var(--accent-strong); }
+  .md blockquote { margin: 6px 0; padding: 2px 12px; border-left: 2px solid var(--border-strong); color: var(--muted); }
+  .md table { border-collapse: collapse; width: 100%; margin: 6px 0 8px; font-size: 12.5px; }
+  .md th, .md td { border: 1px solid var(--border-strong); padding: 5px 9px; text-align: left; vertical-align: top; }
+  .md th { background: var(--surface-2); font-weight: 600; }
+
+  /* patient tables */
+  .table-scroll { overflow-x: auto; }
+  table.patients {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .patients th, .patients td {
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .patients th {
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .patients td.loc { white-space: nowrap; font-weight: 600; }
+  .patients td.name { white-space: nowrap; }
+  .patients .editable {
+    cursor: pointer;
+    border-bottom: 1px dashed transparent;
+    transition: border-color .12s;
+  }
+  .patients .editable:hover { border-bottom-color: var(--muted); }
+  .patients input.cell-edit {
+    width: 120px;
+    padding: 4px 7px;
+    font-size: 13px;
+  }
+  .patients td.summary { min-width: 280px; line-height: 1.45; }
+  .patients td.summary strong { color: var(--accent-strong); font-weight: 650; }
+  .patients td.objective { min-width: 240px; line-height: 1.45; }
+  .patients td.objective strong { color: var(--accent-strong); font-weight: 650; }
+  .patients td.jobs { min-width: 170px; }
+  .patients td.actions { white-space: nowrap; }
+  .patients td.impression { min-width: 280px; line-height: 1.5; cursor: pointer; }
+  .patients td.impression:hover { background: var(--surface-2); }
+  .patients td.impression .imp-line { display: block; }
+  .patients textarea.jobbox {
+    min-height: 96px;
+    font-size: 13px;
+    padding: 7px 9px;
+    background: var(--surface-2);
+  }
+  .patients textarea.block-edit {
+    min-height: 140px;
+    font-size: 13px;
+    padding: 7px 9px;
+    background: var(--surface-2);
+  }
+  .patients .rowmeta { font-size: 11px; color: var(--faint); margin-top: 4px; white-space: nowrap; }
+  .patients .actions .ghost-btn { display: block; width: 100%; margin-bottom: 6px; text-align: center; }
+  .patients .actions .ghost-btn:last-child { margin-bottom: 0; }
+
+  tr.detail-row td {
+    background: #161616;
+    padding: 12px 14px;
+  }
+  .letter-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .letter-pre {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 8px 0 0;
+    color: var(--text);
+  }
+
+  .note-editor .field { margin-bottom: 10px; }
+  .note-editor .field label.lbl { margin-bottom: 4px; }
+  .note-editor textarea { min-height: 64px; }
+  .note-editor .letter-pre { border-top: 1px solid var(--border); padding-top: 10px; }
+
+  /* per-patient Update panel */
+  .update-wrap textarea.update-box {
+    min-height: 76px;
+    font-size: 13px;
+    background: var(--surface-2);
+    margin: 8px 0 4px;
+  }
+  .update-wrap .shots { margin-bottom: 8px; }
+  .update-wrap .err {
+    display: none;
+    color: var(--danger);
+    font-size: 12.5px;
+    margin-top: 8px;
+    white-space: pre-wrap;
+  }
+
+  textarea.note-edit {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    background: var(--surface-2);
+    margin-top: 8px;
+    min-height: 120px;
+    overflow: hidden;
+  }
+
+  .empty-note { color: var(--faint); font-size: 13px; padding: 14px 4px; }
+
+  /* upcoming timed jobs */
+  .upcoming {
+    border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+    background: color-mix(in srgb, var(--warn) 7%, var(--surface));
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+  }
+  .upcoming .eyebrow { color: var(--warn); margin-bottom: 8px; }
+  .up-item { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; font-size: 13.5px; flex-wrap: wrap; }
+  .up-time {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--warn);
+    background: color-mix(in srgb, var(--warn) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+    border-radius: 6px;
+    padding: 1px 8px;
+    white-space: nowrap;
+  }
+  .up-who { font-weight: 650; white-space: nowrap; }
+  .up-task { color: var(--text); }
+
+  /* ---------- Inpatient List: names | middle (Rounding / Clinical Picture) | tools ---------- */
+  .ip-grid {
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr) minmax(320px, 410px);
+    gap: 16px;
+    align-items: start;
+  }
+  .ip-col { min-width: 0; }
+  .ip-left, .ip-right {
+    position: sticky; top: 12px;
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
+  }
+  .ip-left input[type="search"] { padding: 7px 10px; font-size: 13px; margin-bottom: 6px; }
+  .ip-names { display: flex; flex-direction: column; gap: 2px; }
+  button.ip-name {
+    display: flex; gap: 8px; align-items: center;
+    width: 100%; text-align: left;
+    background: transparent; color: var(--text);
+    border: 1px solid transparent; border-radius: 7px;
+    padding: 7px 10px;
+    font-family: var(--sans); font-size: 13.5px; font-weight: 550;
+    cursor: pointer;
+    transition: background .12s, border-color .12s, color .12s;
+  }
+  button.ip-name:hover { background: var(--surface-2); }
+  button.ip-name.active {
+    color: var(--accent-strong);
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  }
+  button.ip-name .ip-loc { flex: none; font-size: 11.5px; font-weight: 650; color: var(--muted); white-space: nowrap; }
+  button.ip-name .ip-nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button.ip-name .ip-dot {
+    width: 7px; height: 7px; border-radius: 50%; flex: none;
+    background: var(--warn);
+  }
+  button.ip-name .ip-dot.reviewed { background: var(--accent); }
+
+  .ip-head-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .ip-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .ip-head .loc { font-size: 17px; font-weight: 650; }
+  .ip-head .name { font-size: 17px; font-weight: 550; }
+  .ip-head .rowmeta { font-size: 11.5px; color: var(--faint); }
+  .ip-head .editable, .ip-sec .editable { cursor: pointer; border-bottom: 1px dashed transparent; }
+  .ip-head .editable:hover { border-bottom-color: var(--muted); }
+  .ip-head input.cell-edit { width: 160px; padding: 4px 7px; font-size: 14px; }
+
+  .ip-view-switch { display: inline-flex; gap: 4px; flex: none; }
+  .ip-view-btn {
+    background: var(--surface);
+    color: var(--muted);
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+    padding: 5px 12px;
+    font-size: 12.5px;
+    font-weight: 550;
+    font-family: var(--sans);
+    cursor: pointer;
+    transition: color .12s, border-color .12s, background .12s;
+  }
+  .ip-view-btn:hover { color: var(--text); }
+  .ip-view-btn.active {
+    color: var(--accent-strong);
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  }
+
+  .review-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    border: 1px solid var(--border-strong); color: var(--muted);
+  }
+  .review-badge.pending {
+    border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+    color: var(--warn);
+    background: color-mix(in srgb, var(--warn) 10%, transparent);
+  }
+  .review-badge.done {
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    color: var(--accent-strong);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  .ip-sec { margin-bottom: 14px; }
+  .ip-block { font-size: 13.5px; line-height: 1.55; }
+  .ip-block strong { color: var(--accent-strong); font-weight: 650; }
+  .ip-block textarea.block-edit { min-height: 180px; font-size: 13px; padding: 8px 10px; background: var(--surface-2); font-family: var(--sans); }
+  .ip-block.cp-block textarea.block-edit { min-height: 340px; font-family: var(--mono); font-size: 12.5px; }
+  .ip-sec textarea.jobbox { min-height: 130px; font-size: 13px; padding: 7px 9px; background: var(--surface-2); }
+  .ip-sec textarea.sysplans-box { min-height: 180px; font-size: 13px; padding: 8px 10px; background: var(--surface-2); line-height: 1.55; }
+  .cp-empty { color: var(--faint); font-style: italic; font-size: 13px; }
+  .imp-bullets { margin: 0; padding-left: 18px; }
+  .imp-bullets li { margin: 3px 0; }
+
+  details.upd-log { margin-top: 4px; }
+  details.upd-log summary {
+    cursor: pointer; font-size: 12px; color: var(--muted); user-select: none;
+  }
+  details.upd-log summary:hover { color: var(--text); }
+  .upd-log-list { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .upd-log-item {
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 7px; padding: 8px 10px; font-size: 12.5px;
+  }
+  .upd-log-at { font-family: var(--mono); font-size: 11px; color: var(--accent); margin-bottom: 3px; }
+  .upd-log-txt { white-space: pre-wrap; word-break: break-word; color: var(--text); }
+
+  .ip-blank {
+    color: var(--faint); font-size: 13.5px;
+    border: 1px dashed var(--border-strong); border-radius: 10px;
+    padding: 40px 20px; text-align: center;
+  }
+  .card.tool-card { margin: 0 0 12px; padding: 14px; }
+  .tool-card .thread { max-height: 52vh; overflow-y: auto; }
+  .tool-del { width: 100%; padding: 8px 10px; }
+
+  @media (max-width: 900px) {
+    .ip-grid { grid-template-columns: minmax(0, 1fr); }
+    .ip-left, .ip-right { position: static; max-height: none; overflow: visible; }
+    .ip-names { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+    button.ip-name { width: auto; border-color: var(--border); }
+  }
+
+  /* Narrow screens — phone held vertically */
+  @media (max-width: 760px) {
+    .wrap { padding: 16px 12px 48px; }
+
+    header.app { margin-bottom: 16px; }
+    .head-row { flex-wrap: wrap; gap: 10px; }
+    .settings-grid { width: calc(100vw - 24px); }
+    .head-tools { flex: 1 1 100%; }
+    .head-tools .settings-grid { left: 0; right: auto; }
+
+    input[type="password"], input[type="text"], input[type="search"], textarea, select { font-size: 16px; }
+
+    .mode-tab { flex: 1 1 46%; padding: 9px 10px; }
+
+    .gen-row { gap: 8px; }
+    input.search-input { flex: 1 1 100%; }
+    .ghost-btn { padding: 8px 12px; }
+    .seg-group { flex: 1 1 100%; }
+    .seg-group .ghost-btn.seg { flex: 1 1 0; }
+
+    .table-scroll { overflow-x: visible; }
+    table.patients, .patients tbody { display: block; width: 100%; font-size: 14px; }
+    .patients thead { display: none; }
+
+    .patients tbody tr {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    .patients td {
+      display: block;
+      border: none;
+      border-top: 1px solid var(--border);
+      padding: 9px 12px;
+      overflow-wrap: anywhere;
+    }
+    .patients td.loc, .patients td.name {
+      border-top: none;
+      background: var(--surface-2);
+      white-space: normal;
+    }
+    .patients td.summary, .patients td.objective, .patients td.impression,
+    .patients td.jobs, .patients td.actions { grid-column: 1 / -1; min-width: 0; }
+
+    .patients td.loc::before, .patients td.name::before,
+    .patients td.summary::before, .patients td.objective::before,
+    .patients td.impression::before, .patients td.jobs::before {
+      display: block;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--faint);
+      margin-bottom: 3px;
+    }
+    .patients td.loc::before { content: "Location"; }
+    .patients td.name::before { content: "Name"; }
+    .patients td.summary::before { content: "Summarised history"; }
+    .patients td.objective::before { content: "Objective"; }
+    .patients td.impression::before { content: "Impression"; }
+    .patients td.jobs::before { content: "Plans / Job list"; }
+
+    .patients input.cell-edit { width: 100%; }
+
+    .patients td.actions { display: flex; flex-wrap: wrap; gap: 8px; white-space: normal; }
+    .patients .actions .ghost-btn {
+      display: inline-block;
+      width: auto;
+      flex: 1 1 auto;
+      margin: 0;
+      min-height: 38px;
+    }
+
+    .patients tbody tr.detail-row {
+      display: block;
+      margin-top: -12px;
+      border-top: none;
+      border-radius: 0 0 10px 10px;
+    }
+
+    .letter-head { flex-wrap: wrap; }
+    .ask-row { flex-direction: column; align-items: stretch; }
+    .ask-row .generate { justify-content: center; }
+  }
+
+  /* Quick jump floating index */
+  .patnav[hidden] { display: none; }
+  .patnav-tab {
+    position: fixed;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 88;
+    background: var(--surface);
+    color: var(--muted);
+    border: 1px solid var(--border-strong);
+    border-left: none;
+    border-radius: 0 10px 10px 0;
+    padding: 15px 6px;
+    cursor: pointer;
+    font-family: var(--sans);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    writing-mode: vertical-rl;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, .45);
+    transition: color .12s, border-color .12s, opacity .18s;
+  }
+  .patnav-tab:hover { color: var(--accent-strong); border-color: var(--accent); }
+  .patnav.open .patnav-tab { opacity: 0; pointer-events: none; }
+
+  .patnav-backdrop {
+    position: fixed; inset: 0; z-index: 89;
+    background: rgba(0, 0, 0, .5);
+    opacity: 0; pointer-events: none;
+    transition: opacity .18s ease;
+  }
+  .patnav.open .patnav-backdrop { opacity: 1; pointer-events: auto; }
+
+  .patnav-panel {
+    position: fixed; left: 0; top: 0; bottom: 0; z-index: 90;
+    width: min(300px, 84vw);
+    background: var(--surface);
+    border-right: 1px solid var(--border-strong);
+    box-shadow: 0 0 44px rgba(0, 0, 0, .6);
+    padding: 14px 12px calc(16px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    transform: translateX(-103%);
+    transition: transform .18s ease;
+  }
+  .patnav.open .patnav-panel { transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .patnav-panel, .patnav-backdrop, .patnav-tab { transition: none; }
+  }
+
+  .patnav-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .patnav-head .eyebrow { margin: 0; }
+  .patnav-item {
+    display: block; width: 100%; text-align: left;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 11px;
+    margin-bottom: 6px;
+    font-family: var(--sans);
+    font-size: 13.5px;
+    line-height: 1.35;
+    cursor: pointer;
+    transition: border-color .12s, background .12s;
+  }
+  .patnav-item:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .patnav-item .pn-loc { display: block; font-weight: 650; color: var(--accent-strong); }
+  .patnav-item .pn-name { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .patnav-empty { color: var(--faint); font-size: 12.5px; padding: 6px 2px; line-height: 1.45; }
+
+  .patients tr > td { transition: background .35s ease; }
+  .patients tr.pn-target > td,
+  .patients tr.pn-target > td.loc,
+  .patients tr.pn-target > td.name { background: color-mix(in srgb, var(--accent) 15%, var(--surface)); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="app">
+    <div class="head-row">
+      <div>
+        <h1>ICU2 Patient List</h1>
+        <p class="sub">Structured A–L clinical database synced to Git for bedside rounding &amp; VS Code AI review. <a href="ICUList.html">Classic ICUList →</a> <a href="RESblue.html">Blue Letters →</a> <a href="RESClinic.html">Clinic Notes →</a> <a href="index.html">Document Generator →</a></p>
+      </div>
+      <div class="head-tools">
+      <details class="settings" id="toolsBox">
+      <summary>🧮 ICU tools</summary>
+      <div class="settings-grid tools-grid">
+        <div class="tool-list" id="toolList">
+          <button class="ghost-btn on" type="button" data-tool="ibw">IBW / tidal volume</button>
+        </div>
+
+        <div class="tool-panel" data-panel="ibw">
+          <h3>Ideal (predicted) body weight</h3>
+          <div class="hint">ARDSNet / Devine: ♂ 50 + 0.91 × (Ht − 152.4) · ♀ 45.5 + 0.91 × (Ht − 152.4)</div>
+          <div class="ibw-in">
+            <div class="field"><label class="lbl">Height (cm)</label><input type="number" id="ibwHt" inputmode="decimal" min="100" max="250" step="0.5" placeholder="170"></div>
+            <div class="seg-group" id="ibwSex">
+              <button class="ghost-btn seg on" type="button" data-sex="m">Male</button>
+              <button class="ghost-btn seg" type="button" data-sex="f">Female</button>
+            </div>
+          </div>
+          <div class="ibw-out" id="ibwOut" hidden>
+            <div class="ibw-pbw"><b id="ibwVal"></b>kg PBW</div>
+            <table class="vt-table">
+              <thead><tr><th>mL/kg</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead>
+              <tbody><tr><th>V<sub>T</sub> (mL)</th><td></td><td></td><td class="lpv"></td><td></td><td></td></tr></tbody>
+            </table>
+            <div class="ibw-warn" id="ibwWarn"></div>
+            <div class="gen-row" style="margin-top:10px">
+              <button class="ghost-btn" type="button" id="ibwCopy">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      </details>
+      <details class="settings" id="settingsBox">
+      <summary>⚙ Settings &amp; keys</summary>
+      <div class="settings-grid">
+        <label class="lbl">Model provider</label>
+        <select id="provider">
+          <option value="anthropic">Claude (Anthropic)</option>
+          <option value="deepseek">DeepSeek</option>
+          <option value="gemini">Gemini (Google)</option>
+        </select>
+        <div class="hint">Shared across every page (stored as <code>cdg_provider</code>). ⚠ DeepSeek cannot read screenshots — use Claude or Gemini when pasting images.</div>
+
+        <label class="lbl">Anthropic (Claude) API key</label>
+        <input type="password" id="claudeKey" placeholder="sk-ant-..." autocomplete="off" spellcheck="false">
+        <div class="hint">Shared with index.html, ICUList.html, RESblue.html and RESClinic.html (stored as <code>cdg_api_key</code>).</div>
+
+        <label class="lbl">DeepSeek API key</label>
+        <input type="password" id="deepseekKey" placeholder="sk-..." autocomplete="off" spellcheck="false">
+        <div class="hint">Only used when the provider above is set to DeepSeek.</div>
+
+        <label class="lbl">Gemini (Google AI Studio) API key</label>
+        <input type="password" id="geminiKey" placeholder="AIza..." autocomplete="off" spellcheck="false">
+        <div class="hint">Only used when the provider above is set to Gemini. Shared with RES.html (stored as <code>cdg_gemini_key</code>).</div>
+
+        <label class="lbl">GitHub token — to save the ICU2 patient database (fine-grained, Contents: Read &amp; Write)</label>
+        <input type="password" id="ghToken" placeholder="github_pat_..." autocomplete="off" spellcheck="false">
+        <div class="hint">Shared with ICUList.html, dictation.html, RESblue.html and RESClinic.html.</div>
+
+        <div class="row2" style="margin-top:6px">
+          <div class="field"><label class="lbl">GitHub owner</label><input type="text" id="ghOwner" placeholder="szfg2"></div>
+          <div class="field"><label class="lbl">Repo to save into</label><input type="text" id="ghRepo" placeholder="patient-data"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label class="lbl">Branch</label><input type="text" id="ghBranch" placeholder="main"></div>
+          <div class="field"><label class="lbl">ICU2 database file</label><input type="text" id="ghPath" placeholder="icu2-patients.json"></div>
+        </div>
+        <div class="hint">Stored separately from <code>iculist-patients.json</code> so your classic list stays untouched. Your VS Code AI can read and write back to this JSON file directly via Git. ⚠ Never store real patient identifiers — bed numbers / initials only.</div>
+        <div class="gen-row" style="margin-top:10px">
+          <button class="ghost-btn" id="saveSettings" type="button">Save settings</button>
+          <span class="pill" id="settingsSaved"></span>
+        </div>
+      </div>
+      </details>
+      </div>
+    </div>
+  </header>
+
+  <!-- TABS -->
+  <div class="mode-tabs">
+    <button class="mode-tab active" id="tabCreate" type="button">Create New Patient</button>
+    <button class="mode-tab" id="tabIn" type="button">Inpatient List</button>
+    <button class="mode-tab" id="tabCs" type="button">Case Summary</button>
+    <button class="mode-tab" id="tabTri" type="button">Triaged Patient List</button>
+    <button class="mode-tab" id="tabCsl" type="button">Case Summary Patients</button>
+    <button class="mode-tab" id="tabTexts" type="button">Commonly Used Texts</button>
+  </div>
+
+  <!-- =========================  CREATE NEW PATIENT  ========================= -->
+  <div id="createTab">
+
+    <div class="card">
+      <div class="row2">
+        <div class="field">
+          <label class="lbl" for="ptLocation">Location</label>
+          <input type="text" id="ptLocation" placeholder="e.g. ICU Bed 4 or HD 3" autocomplete="off">
+        </div>
+        <div class="field">
+          <label class="lbl" for="ptName">Name (bed / initials only)</label>
+          <input type="text" id="ptName" placeholder="e.g. TSH or 12A-34" autocomplete="off">
+        </div>
+      </div>
+      <div class="hint">Location and name are only stored in your GitHub database — they are never sent to the model API.</div>
+    </div>
+
+    <div class="card">
+      <span class="eyebrow">Past medical details</span>
+      <textarea class="input-box" id="pastMedical" placeholder="Age/gender, baseline function, PMH, prior ICU/NIV, prior echo/CT/scopes, reason for admission… (or paste / drop screenshots)"></textarea>
+      <div class="hint">Paste (<span class="kbd">Ctrl/⌘ + V</span>) or drop screenshots — they attach as thumbnails and are read directly when you Save or Generate. Crop out names, NRIC, MRN and DOB first.</div>
+    </div>
+
+    <div class="card">
+      <span class="eyebrow">Latest clinical data — vitals, vent settings, labs &amp; ward round notes</span>
+      <textarea class="input-box" id="clinical" placeholder="Vitals, ventilator settings, vasopressors, GCS/sedation, bloods, ABGs, fluid balance, micro, antibiotics, imaging, lines, ward round notes… (or paste / drop screenshots)"></textarea>
+      <div class="hint">Paste (<span class="kbd">Ctrl/⌘ + V</span>) or drop screenshots here too — thumbnails are sent directly to the API and structured into the A–L Clinical Picture saved to Git.</div>
+    </div>
+
+    <p class="deid"><span class="dot"></span><span>De-identify all text and screenshots before sending — no full names, NRIC, MRN, address, or date of birth. Use initials or bed numbers only.</span></p>
+
+    <div class="card">
+      <div class="gen-row">
+        <button class="generate" id="saveBtn" type="button">Save to Inpatient List</button>
+        <button class="generate secondary" id="triageBtn" type="button">Generate Triage Note</button>
+        <span class="status" id="genStatus"></span>
+      </div>
+      <div class="kbd-hint" style="margin-top:8px"><b>Save to Inpatient List</b> structures your notes &amp; screenshots into the <b>A–L Clinical Picture</b> + <b>Impression</b> in Git, alongside the compact rounding summary, B–I objective and urgent-first plans for immediate viewing/printing. <b>Generate Triage Note</b> also writes a full triage note and saves to the Triaged Patient List. Press <span class="kbd">Ctrl/⌘ + Enter</span> to save to the Inpatient List.</div>
+    </div>
+
+    <div class="error" id="error"></div>
+
+    <div class="card">
+      <div class="out-head">
+        <span class="eyebrow">Triage note</span>
+        <button class="ghost-btn" id="copyBtn" type="button">Copy</button>
+      </div>
+      <textarea class="output" id="output" placeholder="Generated triage note appears here (when using Generate Triage Note). You can edit it before copying." spellcheck="false"></textarea>
+      <div class="out-foot" id="count"></div>
+    </div>
+
+  </div>
+
+  <!-- =========================  CASE SUMMARY  ========================= -->
+  <div id="csTab" style="display:none">
+
+    <div class="card">
+      <div class="row2">
+        <div class="field">
+          <label class="lbl" for="csLocation">Location</label>
+          <input type="text" id="csLocation" placeholder="e.g. ICU Bed 4 or W46 Bed 12" autocomplete="off">
+        </div>
+        <div class="field">
+          <label class="lbl" for="csName">Name (bed / initials only)</label>
+          <input type="text" id="csName" placeholder="e.g. TSH or 12A-34" autocomplete="off">
+        </div>
+      </div>
+      <div class="hint">Location and name are only stored in your GitHub database — never sent to the API.</div>
+    </div>
+
+    <div class="card">
+      <span class="eyebrow">Past medical details</span>
+      <textarea class="input-box" id="csPast" placeholder="Background, significant PMH, baseline function, allergies, presentation and progress so far… (or paste / drop screenshots)"></textarea>
+    </div>
+
+    <div class="card">
+      <span class="eyebrow">Latest clinical data — vitals, vent settings &amp; labs</span>
+      <textarea class="input-box" id="csClinical" placeholder="Vitals, oxygen / ventilator settings, inotropes, GCS, bloods, gases, fluid balance, micro, antibiotics, imaging… (or paste / drop screenshots)"></textarea>
+    </div>
+
+    <div class="card">
+      <span class="eyebrow">Clinical concern</span>
+      <textarea class="input-box" id="csConcern" placeholder="What you're worried about and what to consider — e.g. worried about evolving septic shock; ?PE given tachycardia; consider Legionella; ?needs CVC…"></textarea>
+    </div>
+
+    <p class="deid"><span class="dot"></span><span>De-identify the medical boxes before sending — no full names, NRIC, MRN, address, or date of birth. Use initials or bed numbers only.</span></p>
+
+    <div class="card">
+      <div class="gen-row">
+        <button class="generate" id="csBtn" type="button">Generate Case Summary</button>
+        <span class="status" id="csStatus"></span>
+      </div>
+      <div class="kbd-hint" style="margin-top:8px"><b>Generate Case Summary</b> writes the summary and saves the patient to Case Summary Patients, where they can be moved to the Inpatient or Triaged list. Press <span class="kbd">Ctrl/⌘ + Enter</span> to generate.</div>
+    </div>
+
+    <div class="error" id="csError"></div>
+
+    <div class="card">
+      <div class="out-head">
+        <span class="eyebrow">Case summary</span>
+        <button class="ghost-btn" id="csCopyBtn" type="button">Copy</button>
+      </div>
+      <textarea class="output" id="csOutput" placeholder="The generated case summary appears here. You can edit it before copying." spellcheck="false"></textarea>
+      <div class="out-foot" id="csCount"></div>
+    </div>
+
+  </div>
+
+  <!-- =========================  INPATIENT LIST  ========================= -->
+  <div id="inTab" style="display:none">
+
+    <div class="upcoming" id="inUpcoming" style="display:none"></div>
+
+    <div class="card">
+      <div class="gen-row">
+        <button class="ghost-btn" id="inRefreshBtn" type="button">↻ Refresh</button>
+        <button class="ghost-btn" id="printBtn" type="button">🖨 Print</button>
+        <span class="seg-group" id="inLocFilter">
+          <button class="ghost-btn seg on" type="button" data-loc="all">All</button>
+          <button class="ghost-btn seg" type="button" data-loc="icu">ICU</button>
+          <button class="ghost-btn seg" type="button" data-loc="hd">HD</button>
+        </span>
+        <button class="ghost-btn danger" id="inDeleteAllBtn" type="button">Delete all</button>
+        <span class="status" id="inStatus"></span>
+      </div>
+      <div class="error" id="inError" style="margin:10px 0 0"></div>
+      <div class="out-foot">Sorted by location. Switch each patient between <b>Rounding view</b> (print layout) and <b>Clinical Picture</b> (A–L template, Impression &amp; Detailed System Plans). Amber dot = new/updated since last VS Code AI review; teal dot = reviewed. Press <b>↻ Refresh</b> after VS Code AI pushes updates to Git. Add “@ time” in Plans / Job list to pin under ⏰ Upcoming.</div>
+    </div>
+
+    <div class="ip-grid">
+      <aside class="ip-col ip-left">
+        <input type="search" id="inSearch" placeholder="Search patients…" autocomplete="off" spellcheck="false">
+        <div class="ip-names" id="inBody"></div>
+        <div class="empty-note" id="inEmpty" style="display:none">No inpatients yet — add a patient in the Create New Patient tab.</div>
+      </aside>
+      <section class="ip-col ip-mid" id="inMid"></section>
+      <aside class="ip-col ip-right" id="inTools"></aside>
+    </div>
+
+  </div>
+
+  <!-- =========================  TRIAGED PATIENT LIST  ========================= -->
+  <div id="triTab" style="display:none">
+
+    <div class="upcoming" id="triUpcoming" style="display:none"></div>
+
+    <div class="card">
+      <div class="gen-row">
+        <button class="ghost-btn" id="triRefreshBtn" type="button">↻ Refresh</button>
+        <input type="search" id="triSearch" class="search-input" placeholder="Search patients…" autocomplete="off">
+        <button class="ghost-btn danger" id="triDeleteAllBtn" type="button">Delete all</button>
+        <span class="status" id="triStatus"></span>
+      </div>
+      <div class="error" id="triError" style="margin:10px 0 0"></div>
+      <div class="table-scroll" style="margin-top:12px">
+        <table class="patients">
+          <thead>
+            <tr>
+              <th style="width:1%">Location</th>
+              <th style="width:1%">Name</th>
+              <th>Summarised history</th>
+              <th style="width:24%">Objective</th>
+              <th style="width:16%">Plans / Job list</th>
+              <th style="width:1%"></th>
+            </tr>
+          </thead>
+          <tbody id="triBody"></tbody>
+        </table>
+        <div class="empty-note" id="triEmpty" style="display:none">No triaged patients yet — generate a triage note in the Create New Patient tab and the patient will appear here.</div>
+      </div>
+      <div class="out-foot">Job list and triage note edits autosave to GitHub. Double-click the summarised history or objective to edit them. “→ Inpatient” moves a patient onto the Inpatient List (preserving their A–L Clinical Picture &amp; Impression).</div>
+    </div>
+
+  </div>
+
+  <!-- =========================  CASE SUMMARY PATIENTS  ========================= -->
+  <div id="cslTab" style="display:none">
+
+    <div class="card">
+      <div class="gen-row">
+        <button class="ghost-btn" id="cslRefreshBtn" type="button">↻ Refresh</button>
+        <input type="search" id="cslSearch" class="search-input" placeholder="Search patients…" autocomplete="off">
+        <button class="ghost-btn danger" id="cslDeleteAllBtn" type="button">Delete all</button>
+        <span class="status" id="cslStatus"></span>
+      </div>
+      <div class="error" id="cslError" style="margin:10px 0 0"></div>
+      <div class="table-scroll" style="margin-top:12px">
+        <table class="patients">
+          <thead>
+            <tr>
+              <th style="width:1%">Location</th>
+              <th style="width:1%">Name</th>
+              <th>Impression</th>
+              <th style="width:1%"></th>
+            </tr>
+          </thead>
+          <tbody id="cslBody"></tbody>
+        </table>
+        <div class="empty-note" id="cslEmpty" style="display:none">No case summaries yet — generate one in the Case Summary tab and the patient will appear here.</div>
+      </div>
+      <div class="out-foot">Click a patient's impression to open the full case summary; edits autosave to GitHub. <b>→ Inpatient</b> and <b>→ Triaged</b> generate the A–L Clinical Picture, Impression, summarised history and B–I objective, then move the patient across.</div>
+    </div>
+
+  </div>
+
+  <!-- =========================  COMMONLY USED TEXTS  ========================= -->
+  <div id="textsTab" style="display:none">
+
+    <div class="card">
+      <div class="ref-tools">
+        <input type="text" id="textsSearch" placeholder="Search your texts — e.g. central line, guidewire, lignocaine" autocomplete="off" spellcheck="false">
+        <button class="ghost-btn" id="textsRefresh" type="button">↻ Refresh</button>
+        <span class="status" id="textsStatus"></span>
+        <span class="ref-count" id="textsCount"></span>
+      </div>
+      <div class="error" id="textsError" style="margin:10px 0 0"></div>
+    </div>
+
+    <div id="textsBody"></div>
+    <div class="empty-note" id="textsEmpty" style="display:none">No block matches that search.</div>
+
+    <div class="card">
+      <div class="out-foot">Blocks of text you paste into notes over and over. Edits autosave to <code>iculist-texts.json</code> in the same repo, shared with classic ICUList across all your devices.</div>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- floating quick-jump index (left edge) -->
+<div class="patnav" id="patNav" hidden>
+  <button class="patnav-tab" id="patNavTab" type="button" aria-expanded="false">Patients</button>
+  <div class="patnav-backdrop" id="patNavBackdrop"></div>
+  <div class="patnav-panel" id="patNavPanel" role="dialog" aria-label="Jump to patient">
+    <div class="patnav-head">
+      <span class="eyebrow">Jump to patient</span>
+      <button class="ghost-btn" id="patNavClose" type="button">✕</button>
+    </div>
+    <div id="patNavList"></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================== *
+ *  CONFIG                                                        *
+ * ============================================================== */
+const CONFIG = {
+  MODEL: "claude-sonnet-5-5",
+  TRIAGE_MODEL: "claude-opus-5-5",
+  ASK_MODEL: "claude-opus-5-5",
+  NOTE_MAX_TOKENS: 16000,
+  BUNDLE_MAX_TOKENS: 16000,
+  ASK_MAX_TOKENS: 16000,
+  REVIEW_MAX_TOKENS: 16000,
+  TRIAGE_PROMPT: "prompts/icu-triage-note.txt",
+  SUMMARY_PROMPT: "prompts/icu-ward-round-summary.txt",
+  OBJECTIVE_PROMPT: "prompts/icu-objective-status.txt",
+  CLINICAL_PICTURE_PROMPT: "prompts/icu2-clinical-picture.txt",
+  IMPRESSION_PROMPT: "prompts/icu2-impression.txt",
+  REVIEW_PROMPT: "prompts/icu-review-note.txt",
+  CASE_PROMPT: "prompts/icu-case-summary.txt",
+  JOBS_PROMPT: "prompts/icu-overnight-jobs.txt"
+};
+
+const ASK_SYSTEM =
+  "You are an experienced intensive care physician assisting a clinician at the bedside. " +
+  "Using the case information provided, answer the clinician's question concisely and practically. " +
+  "Where relevant, give a focused differential ranked by likelihood, the discriminating features for each, " +
+  "what would confirm or exclude them, and the immediate steps to consider. " +
+  "Reason only from the information given; explicitly flag important missing data rather than assuming it. " +
+  "You are a reasoning aid to support the clinician's judgement, not a replacement for it.\n\n" +
+  "FORMAT: Be succinct and summarised. Answer in short bullet points (Markdown '-'), not paragraphs. " +
+  "Lead with the key point; keep each bullet to one line where possible and avoid filler. " +
+  "Use bold for key terms, nested bullets for sub-points, and a Markdown table when comparing options " +
+  "(e.g. a differential). Only expand into prose if the clinician explicitly asks for detail.";
+
+const CLINICAL_PICTURE_UPDATE_SUFFIX =
+  "\n\n## Update mode\n" +
+  "You will be given CURRENT TIME, an EXISTING CLINICAL PICTURE (already in the A–L format above), and LATEST UPDATES (text and/or attached screenshots).\n" +
+  "Merge the new updates intelligently into the existing Clinical Picture:\n" +
+  "- KEEP everything still accurate and unmentioned by the updates (Age & Gender, Baseline Function, PMH, prior echo/CT/MRI/scopes, background respiratory/cardiac/neuro/endocrine/haem/rheum history and treatments, unchanged systems).\n" +
+  "- APPEND any significant new events, procedures, deteriorations, escalations, or transitions with their date (d/m) to **Key Events / Timeline** — never erase prior milestones.\n" +
+  "- UPDATE latest vitals, GCS/sedation, eating/NGT feed status, and latest blood/ABG/micro/imaging results.\n" +
+  "- PRESERVE multi-day trajectories oldest → newest using \"→\" with dates for:\n" +
+  "  • Organ support changes (O2/ventilation/FiO2/PEEP in B, vasopressor/inotrope doses in C, daily net fluid balance/CRRT in F)\n" +
+  "  • Rapidly trending labs/markers (CRP, PCT, WBC, Hb, Plt, Na, Cr, lactate, troponin — keep latest 3–4 dated points)\n" +
+  "- RECALCULATE day counts (antibiotics, steroids, intubation, CRRT, lines) against CURRENT TIME when start/insertion dates are known. Mark stopped antibiotics or removed lines cleanly (e.g. stopped d/m or removed d/m) rather than deleting recent history.\n" +
+  "- ADD any newly documented system (A–L) that now has data; continue OMITTING letters with no documented data.\n" +
+  "- Output the FULL updated Clinical Picture in the exact format above — never output only the changes.";
+
+const IMPRESSION_UPDATE_SUFFIX =
+  "\n\n## Update mode\n" +
+  "You will be given CURRENT TIME, an EXISTING IMPRESSION list, and LATEST UPDATES (which may include new vitals, investigation results, or a new ward round note).\n" +
+  "- If the updates include a new ward round note or diagnostic result that adds, clarifies, updates the trajectory of, or supersedes a diagnosis, reflect those changes clearly.\n" +
+  "- Keep ongoing unchanged diagnoses intact. Drop ruled-out query differentials when clearly excluded.\n" +
+  "- If the updates contain no diagnostic changes (e.g. routine vitals/labs only), keep the existing impression intact or only refresh brief status/trajectory modifiers.\n" +
+  "- Output the FULL updated bulleted impression list in the exact format above — never output only the changes.";
+
+const SUMMARY_UPDATE_SUFFIX =
+  "\n\n## Update mode\n" +
+  "You will be given CURRENT TIME, an EXISTING SUMMARY (already in the format above), and LATEST UPDATES (text and/or screenshots). " +
+  "Merge the updates into the existing summary: keep everything still accurate, update Active, Counters (recalculating day counts against CURRENT TIME) and " +
+  "Course with the new events, dates and day counts, and remove items only when the updates clearly supersede them. " +
+  "Output the FULL updated summary in exactly the format above — never output only the changes.";
+
+const OBJECTIVE_UPDATE_SUFFIX =
+  "\n\n## Update mode\n" +
+  "You will be given CURRENT TIME, an EXISTING OBJECTIVE block (already in the format above), and LATEST UPDATES (text and/or screenshots). " +
+  "For each letter, replace values with the newest data where the updates provide it; keep a letter unchanged " +
+  "when the updates say nothing about it. For B, include only the latest ABG pH, pCO2 and PaO2; for F, include only the latest " +
+  "lactate and creatinine (\"Lact 1.7 Cr 79\"). For G, include the latest documented NBM/eating status; for I, include " +
+  "the current temperature and overnight Tmax when provided and update antibiotic day counts. Show short trends oldest → newest with \" > \" only where useful (e.g. CBG). " +
+  "Output the FULL updated B–I block in exactly the format above — never output only the changes.";
+
+const SETTINGS_IDS = { provider: "provider", anthropicKey: "claudeKey", deepseekKey: "deepseekKey", geminiKey: "geminiKey" };
+AI.fallbackKey = () => {
+  const box = { deepseek: "deepseekKey", gemini: "geminiKey" }[AI.id()] || "claudeKey";
+  return $(box).value.trim();
+};
+
+const K = {
+  claude: "cdg_api_key",
+  ghToken: "dictation_gh_token",
+  ghOwner: "dictation_gh_owner",
+  ghRepo: "dictation_gh_repo",
+  ghBranch: "dictation_gh_branch",
+  path: "icu2_gh_path"
+};
+
+const $ = (id) => document.getElementById(id);
+function get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+let data = { inpatients: [], triaged: [], cases: [] };
+let genController = null;
+const saveTimers = new Map();
+
+const LISTS = {
+  inpatients: {
+    body: "inBody", empty: "inEmpty", status: "inStatus", error: "inError", upcoming: "inUpcoming", label: "inpatient",
+    emptyText: "No inpatients yet — add a patient in the Create New Patient tab with Save to Inpatient List."
+  },
+  triaged: {
+    body: "triBody", empty: "triEmpty", status: "triStatus", error: "triError", upcoming: "triUpcoming", label: "triaged patient",
+    emptyText: "No triaged patients yet — generate a triage note in the Create New Patient tab and the patient will appear here."
+  },
+  cases: {
+    body: "cslBody", empty: "cslEmpty", status: "cslStatus", error: "cslError", label: "case summary patient",
+    emptyText: "No case summaries yet — generate one in the Case Summary tab and the patient will appear here."
+  }
+};
+const searchTerms = { inpatients: "", triaged: "", cases: "" };
+
+/* ============================================================== *
+ *  Settings                                                      *
+ * ============================================================== */
+function loadSettings() {
+  AI.fillSettings(SETTINGS_IDS);
+  $("ghToken").value = get(K.ghToken);
+  $("ghOwner").value = get(K.ghOwner) || "szfg2";
+  if (get(K.ghRepo) === "notionwidget") set(K.ghRepo, "patient-data");
+  $("ghRepo").value = get(K.ghRepo) || "patient-data";
+  $("ghBranch").value = get(K.ghBranch) || "main";
+  $("ghPath").value = get(K.path) || "icu2-patients.json";
+  if (!get(K.claude) || !get(K.ghToken)) $("settingsBox").open = true;
+}
+$("saveSettings").addEventListener("click", () => {
+  AI.saveSettings(SETTINGS_IDS);
+  set(K.ghToken, $("ghToken").value.trim());
+  set(K.ghOwner, $("ghOwner").value.trim() || "szfg2");
+  set(K.ghRepo, $("ghRepo").value.trim() || "patient-data");
+  set(K.ghBranch, $("ghBranch").value.trim() || "main");
+  set(K.path, $("ghPath").value.trim() || "icu2-patients.json");
+  $("settingsSaved").textContent = "Saved ✓";
+  setTimeout(() => {
+    $("settingsSaved").textContent = "";
+    $("settingsBox").open = false;
+  }, 700);
+});
+
+/* ============================================================== *
+ *  Tabs                                                          *
+ * ============================================================== */
+const TABS = {
+  create: ["tabCreate", "createTab"],
+  cs: ["tabCs", "csTab"],
+  in: ["tabIn", "inTab"],
+  tri: ["tabTri", "triTab"],
+  csl: ["tabCsl", "cslTab"],
+  texts: ["tabTexts", "textsTab"]
+};
+function setTab(t) {
+  for (const [k, [btn, panel]] of Object.entries(TABS)) {
+    $(btn).classList.toggle("active", t === k);
+    $(panel).style.display = t === k ? "" : "none";
+  }
+  const isList = t === "in" || t === "tri" || t === "csl";
+  document.querySelector(".wrap").classList.toggle("full", isList);
+  if (isList && get(K.ghToken)) loadPatients(true);
+  if (t === "texts") { sizeAllTexts(); loadTexts(true); }
+  refreshPatNav();
+}
+for (const [k, [btn]] of Object.entries(TABS)) $(btn).addEventListener("click", () => setTab(k));
+
+/* ============================================================== *
+ *  Helpers & Renderers                                           *
+ * ============================================================== */
+function showError(msg) { $("error").textContent = msg; $("error").style.display = "block"; }
+function clearError() { $("error").style.display = "none"; $("error").textContent = ""; }
+function showListError(listKey, msg) { const el = $(LISTS[listKey].error); el.textContent = msg; el.style.display = "block"; }
+function clearListError(listKey) { const el = $(LISTS[listKey].error); el.style.display = "none"; el.textContent = ""; }
+function setGenStatus(msg, ok) {
+  const el = $("genStatus");
+  el.textContent = msg;
+  el.classList.toggle("ok", !!ok);
+}
+function setListStatus(listKey, msg, ok) {
+  const el = $(LISTS[listKey].status);
+  el.textContent = msg;
+  el.classList.toggle("ok", !!ok);
+}
+function escapeHtml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function summaryHtml(s) {
+  let esc = String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  esc = esc.replace(/\*\*(?!\s)([^\n]+?)\*\*/g, "<strong>$1</strong>");
+  return esc.replace(/\n/g, "<br>");
+}
+function objectiveHtml(s) {
+  if (!String(s || "").trim()) return "—";
+  let esc = String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  esc = esc.replace(/^([B-I]):/gm, "<strong>$1:</strong>");
+  return esc.replace(/\n/g, "<br>");
+}
+function clinicalPictureHtml(s) {
+  if (!String(s || "").trim()) return '<span class="cp-empty">No Clinical Picture yet — double-click to add, or run Update / VS Code AI review.</span>';
+  let esc = String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  esc = esc.replace(/\*\*(?!\s)([^\n]+?)\*\*/g, "<strong>$1</strong>");
+  // Also highlight bare leading A–L system headers if written without asterisks
+  esc = esc.replace(/^([A-L](?:\s*\([^)\n]+\))?:)/gm, "<strong>$1</strong>");
+  return esc.replace(/\n/g, "<br>");
+}
+function impressionHtml(s) {
+  const txt = String(s || "").trim();
+  if (!txt) return '<span class="cp-empty">No Impression documented yet — double-click to edit, or run Update / VS Code AI review.</span>';
+  const lines = txt.split("\n").map(l => l.trim()).filter(Boolean);
+  const allBullets = lines.every(l => /^[-•*]\s+/.test(l));
+  if (allBullets) {
+    return '<ul class="imp-bullets">' + lines.map(l => {
+      let item = escapeHtml(l.replace(/^[-•*]\s+/, ""));
+      item = item.replace(/\*\*(?!\s)([^\n]+?)\*\*/g, "<strong>$1</strong>");
+      return "<li>" + item + "</li>";
+    }).join("") + "</ul>";
+  }
+  return summaryHtml(txt);
+}
+function needsAiReview(p) {
+  if (!p) return false;
+  if (!p.reviewedAt) return true;
+  const upd = p.updatedAt || p.created || "";
+  return upd > p.reviewedAt;
+}
+function updateCount() {
+  const t = $("output").value.trim();
+  $("count").textContent = t ? (t.split(/\s+/).length + " words · " + t.length + " chars") : "";
+}
+$("output").addEventListener("input", updateCount);
+
+function currentClockLine() {
+  return "CURRENT TIME: " + new Date().toDateString() + " " + timeNow();
+}
+
+/* ============================================================== *
+ *  Model API — provider.js                                       *
+ * ============================================================== */
+async function callClaude(key, model, system, userMessage, maxTokens, signal) {
+  return AI.call({
+    key,
+    kind: /opus|v4-pro/.test(model) ? "ask" : "default",
+    systems: [{ text: system, cache: true }],
+    messages: [{ role: "user", content: userMessage }],
+    maxTokens,
+    signal
+  });
+}
+
+/* Single-call bundle builder & parser: composes the individual prompt files
+ * into one cached system prompt so raw notes and screenshots are only sent
+ * once per Save/Update/Transfer, and every section stays mutually consistent. */
+function buildBundledSystem(sections) {
+  const tags = sections.map(s => "<<<" + s.tag + ">>>").join(", ");
+  const intro =
+    "You will produce " + sections.length + " clearly separated sections in ONE response so all clinical outputs stay consistent.\n" +
+    "CRITICAL OUTPUT FORMAT:\n" +
+    "- Output ONLY the requested sections in the exact order below.\n" +
+    "- Start each section with its exact marker line on its own line: " + tags + "\n" +
+    "- Do NOT wrap the response or any section in markdown code fences (```).\n" +
+    "- Do NOT add any preamble, commentary, or closing remarks outside the sections.\n" +
+    "- Inside each section, follow that section's rules strictly (ignore any individual rule saying 'output ONLY this section', since you are outputting all " + sections.length + " sections separated by the markers above).\n";
+  return intro + "\n" + sections.map(s =>
+    "============================================================\n" +
+    "SECTION MARKER: <<<" + s.tag + ">>>\n" +
+    "============================================================\n" +
+    s.prompt.trim()
+  ).join("\n\n");
+}
+
+function parseBundledOutput(raw) {
+  const out = {};
+  const text = String(raw || "").replace(/\r\n/g, "\n");
+  const re = /^[ \t]*(?:\*\*)?<<<\s*(CLINICAL_PICTURE|IMPRESSION|SUMMARY|OBJECTIVE|PLANS)\s*>>>(?:\*\*)?[ \t]*$/gim;
+  const hits = [];
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    hits.push({ tag: m[1].toUpperCase(), start: m.index, end: re.lastIndex });
+  }
+  for (let i = 0; i < hits.length; i++) {
+    const slice = text.slice(hits[i].end, i + 1 < hits.length ? hits[i + 1].start : text.length);
+    out[hits[i].tag] = slice.replace(/^\s*```[a-z]*\n?/i, "").replace(/\n?```\s*$/, "").trim();
+  }
+  return out;
+}
+
+/* ============================================================== *
+ *  GitHub sync (icu2-patients.json, sha-based overwrite)         *
+ * ============================================================== */
+function b64utf8(str) { return btoa(unescape(encodeURIComponent(str))); }
+function ghCfg() {
+  return {
+    token: get(K.ghToken),
+    owner: get(K.ghOwner) || "szfg2",
+    repo: get(K.ghRepo) || "patient-data",
+    branch: get(K.ghBranch) || "main",
+    path: (get(K.path) || "icu2-patients.json").replace(/^\/|\/$/g, "")
+  };
+}
+function ghUrl(c, path) { return "https://api.github.com/repos/" + c.owner + "/" + c.repo + "/contents/" + encodeURI(path || c.path); }
+function ghHeaders(c) {
+  const h = { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  if (c.token) h["Authorization"] = "Bearer " + c.token;
+  return h;
+}
+function normaliseData(parsed) {
+  const d = { inpatients: [], triaged: [], cases: [] };
+  if (Array.isArray(parsed)) d.inpatients = parsed;
+  else if (parsed && typeof parsed === "object") {
+    for (const k of Object.keys(d)) if (Array.isArray(parsed[k])) d[k] = parsed[k];
+  }
+  return d;
+}
+async function readFileText(body, c) {
+  let b64 = body.content || "";
+  if (!b64 && body.size > 0) {
+    const r = await fetch(body.git_url, { cache: "no-store", headers: ghHeaders(c) });
+    const blob = await r.json();
+    if (!r.ok) throw new Error(blob.message || ("HTTP " + r.status));
+    b64 = blob.content || "";
+  }
+  const text = decodeURIComponent(escape(atob(b64.replace(/\n/g, ""))));
+  if (body.size > 0 && !text.trim()) throw new Error("Couldn't read the saved list, so nothing was saved.");
+  return text;
+}
+function parseSaved(text, empty) {
+  if (!text.trim()) return empty;
+  try { return JSON.parse(text); }
+  catch (e) { throw new Error("The saved list is unreadable (" + e.message + "), so nothing was saved."); }
+}
+async function getRemote() {
+  const c = ghCfg();
+  const res = await fetch(ghUrl(c) + "?ref=" + encodeURIComponent(c.branch), { cache: "no-store", headers: ghHeaders(c) });
+  if (res.status === 404) return { sha: null, data: normaliseData({}) };
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.message || ("HTTP " + res.status));
+  const parsed = parseSaved(await readFileText(body, c), {});
+  return { sha: body.sha, data: normaliseData(parsed) };
+}
+async function putRemote(d, sha, message) {
+  const c = ghCfg();
+  const body = { message, content: b64utf8(JSON.stringify(d, null, 2)), branch: c.branch };
+  if (sha) body.sha = sha;
+  const res = await fetch(ghUrl(c), { method: "PUT", headers: ghHeaders(c), body: JSON.stringify(body) });
+  const resBody = await res.json();
+  if (!res.ok) { const err = new Error(resBody.message || ("HTTP " + res.status)); err.status = res.status; throw err; }
+}
+async function mutateRemote(mutator, message) {
+  const c = ghCfg();
+  if (!c.token) throw new Error("Set your GitHub token in Settings first.");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { sha, data: remote } = await getRemote();
+    const next = mutator(remote);
+    try {
+      await putRemote(next, sha, message);
+      data = next;
+      return;
+    } catch (e) {
+      if (attempt === 0 && (e.status === 409 || e.status === 422)) continue;
+      throw e;
+    }
+  }
+}
+
+async function getRemoteList(path) {
+  const c = ghCfg();
+  const res = await fetch(ghUrl(c, path) + "?ref=" + encodeURIComponent(c.branch), { cache: "no-store", headers: ghHeaders(c) });
+  if (res.status === 404) return { sha: null, list: [] };
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.message || ("HTTP " + res.status));
+  let list = parseSaved(await readFileText(body, c), []);
+  if (!Array.isArray(list)) throw new Error("The saved list is not a list, so nothing was saved.");
+  return { sha: body.sha, list };
+}
+async function putRemoteList(path, list, sha, message) {
+  const c = ghCfg();
+  const body = { message, content: b64utf8(JSON.stringify(list, null, 2)), branch: c.branch };
+  if (sha) body.sha = sha;
+  const res = await fetch(ghUrl(c, path), { method: "PUT", headers: ghHeaders(c), body: JSON.stringify(body) });
+  const resBody = await res.json();
+  if (!res.ok) { const err = new Error(resBody.message || ("HTTP " + res.status)); err.status = res.status; throw err; }
+}
+async function mutateRemoteList(path, mutator, message) {
+  const c = ghCfg();
+  if (!c.token) throw new Error("Set your GitHub token in Settings first.");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { sha, list } = await getRemoteList(path);
+    const next = mutator(list);
+    try {
+      await putRemoteList(path, next, sha, message);
+      return next;
+    } catch (e) {
+      if (attempt === 0 && (e.status === 409 || e.status === 422)) continue;
+      throw e;
+    }
+  }
+}
+
+function upsertByName(list, record) {
+  const k = (record.name || "").trim().toLowerCase();
+  return [record, ...list.filter(x => !k || (x.name || "").trim().toLowerCase() !== k)];
+}
+
+/* ============================================================== *
+ *  Create New Patient — Save to Inpatient / Generate Triage Note *
+ * ============================================================== */
+$("saveBtn").addEventListener("click", () => runGenerate("save"));
+$("triageBtn").addEventListener("click", () => runGenerate("triage"));
+
+// Both medical boxes use shots.js thumbnails (sent directly on Save/Triage).
+enableShots($("pastMedical"));
+enableShots($("clinical"));
+
+async function runGenerate(mode) {
+  if (genController) { genController.abort(); return; }
+
+  clearError();
+  const key = AI.key();
+  if (!key) { $("settingsBox").open = true; return showError(AI.missingKeyMsg()); }
+
+  const location = $("ptLocation").value.trim();
+  const name = $("ptName").value.trim();
+  const past = $("pastMedical").value.trim();
+  const clinical = $("clinical").value.trim();
+  if (!name && !location) return showError("Add a location or name (bed/initials) so the patient can be identified in the list.");
+  const pastShots = shotsOf($("pastMedical"));
+  const clinicalShots = shotsOf($("clinical"));
+  const allShots = [...pastShots, ...clinicalShots];
+  if (!past && !clinical && !allShots.length) return showError("Add some past medical details or clinical data (text or screenshots).");
+  const blocked = shotsBlocked(allShots);
+  if (blocked) return showError(blocked);
+
+  // Only de-identified medical content is sent — never name/location.
+  const caseSections = [
+    { text: "PATIENT DETAILS:\n" + (past || (pastShots.length ? "(see attached screenshots)" : "")), shots: pastShots },
+    { text: "LATEST CLINICAL DATA:\n" + (clinical || (clinicalShots.length ? "(see attached screenshots)" : "")), shots: clinicalShots }
+  ];
+  const clockedSections = [{ text: currentClockLine() }, ...caseSections];
+  const userMessage = withShots(caseSections);
+  const clockedMessage = withShots(clockedSections);
+  const triage = mode === "triage";
+
+  genController = new AbortController();
+  setLoading(mode, true);
+  setGenStatus(triage
+    ? "Generating triage note + A–L clinical picture + summary + objective…"
+    : "Structuring A–L clinical picture + impression + rounding summary & plans…");
+  try {
+    const [cpSys, impSys, summarySys, objectiveSys, triageSys, jobsSys] = await Promise.all([
+      loadPrompt(CONFIG.CLINICAL_PICTURE_PROMPT, genController.signal),
+      loadPrompt(CONFIG.IMPRESSION_PROMPT, genController.signal),
+      loadPrompt(CONFIG.SUMMARY_PROMPT, genController.signal),
+      loadPrompt(CONFIG.OBJECTIVE_PROMPT, genController.signal),
+      triage ? loadPrompt(CONFIG.TRIAGE_PROMPT, genController.signal) : Promise.resolve(null),
+      triage ? Promise.resolve(null) : loadPrompt(CONFIG.JOBS_PROMPT, genController.signal)
+    ]);
+
+    const bundleSections = [
+      { tag: "CLINICAL_PICTURE", prompt: cpSys },
+      { tag: "IMPRESSION", prompt: impSys },
+      { tag: "SUMMARY", prompt: summarySys },
+      { tag: "OBJECTIVE", prompt: objectiveSys }
+    ];
+    if (!triage) bundleSections.push({ tag: "PLANS", prompt: jobsSys });
+    const bundleSys = buildBundledSystem(bundleSections);
+
+    const [bundleRaw, triageNote] = await Promise.all([
+      callClaude(key, CONFIG.MODEL, bundleSys, clockedMessage, CONFIG.BUNDLE_MAX_TOKENS, genController.signal),
+      triage
+        ? callClaude(key, CONFIG.TRIAGE_MODEL, triageSys, userMessage, CONFIG.NOTE_MAX_TOKENS, genController.signal)
+        : Promise.resolve("")
+    ]);
+    const parsed = parseBundledOutput(bundleRaw);
+    const clinicalPicture = parsed.CLINICAL_PICTURE || "";
+    const impression = parsed.IMPRESSION || "";
+    const summary = parsed.SUMMARY || "";
+    const objective = parsed.OBJECTIVE || "";
+    const jobs = parsed.PLANS || "";
+    if (!clinicalPicture && !summary && !objective) throw new Error("Couldn't parse the structured response — please retry.");
+
+    if (triage) {
+      $("output").value = triageNote || "(No text returned.)";
+      updateCount();
+    }
+
+    const nowIso = new Date().toISOString();
+    const record = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      created: nowIso,
+      updatedAt: nowIso,
+      reviewedAt: null,
+      location, name,
+      pastMedical: past,
+      clinical,
+      updates: [],
+      clinicalPicture: (clinicalPicture || "").trim(),
+      impression: (impression || "").trim(),
+      systemPlans: "",
+      summary: (summary || "").trim(),
+      objective: (objective || "").trim(),
+      triageNote: triageNote || "",
+      jobs: (jobs || "").trim()
+    };
+
+    const listKey = triage ? "triaged" : "inpatients";
+    setGenStatus("Saving patient to GitHub…");
+    try {
+      await mutateRemote(d => {
+        d[listKey] = upsertByName(d[listKey], record);
+        return d;
+      }, "Add ICU2 " + LISTS[listKey].label + ": " + (name || location));
+      renderTables();
+      if (!triage) {
+        $("ptLocation").value = "";
+        $("ptName").value = "";
+        $("pastMedical").value = "";
+        clearShots($("pastMedical"));
+        $("clinical").value = "";
+        clearShots($("clinical"));
+      }
+      setGenStatus("Done ✓ — saved to " + (triage ? "Triaged Patient List" : "Inpatient List"), true);
+    } catch (e) {
+      setGenStatus("");
+      showError((triage ? "Triage note generated" : "Structured clinical picture generated") +
+        ", but saving the patient failed: " + (e.message || e) +
+        "\nCheck your GitHub settings, then retry.");
+    }
+  } catch (e) {
+    if (e.name === "AbortError") { clearError(); setGenStatus(""); }
+    else { setGenStatus(""); showError(e.message || String(e)); }
+  } finally {
+    genController = null;
+    setLoading(mode, false);
+  }
+}
+
+function setLoading(mode, on) {
+  const active = mode === "triage" ? $("triageBtn") : $("saveBtn");
+  const other = mode === "triage" ? $("saveBtn") : $("triageBtn");
+  if (on) {
+    active.classList.add("is-cancel");
+    active.innerHTML = '<span class="spinner"></span>Cancel';
+    other.disabled = true;
+  } else {
+    active.classList.remove("is-cancel");
+    active.innerHTML = mode === "triage" ? "Generate Triage Note" : "Save to Inpatient List";
+    other.disabled = false;
+  }
+}
+
+// Ctrl/Cmd+Enter saves to Inpatient List (primary ICU2 action)
+[$("ptLocation"), $("ptName"), $("pastMedical"), $("clinical")].forEach(el => {
+  el.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); $("saveBtn").click(); }
+  });
+});
+
+/* ============================================================== *
+ *  Case Summary                                                  *
+ * ============================================================== */
+enableShots($("csPast"));
+enableShots($("csClinical"));
+
+let csController = null;
+function showCsError(msg) { $("csError").textContent = msg; $("csError").style.display = "block"; }
+function clearCsError() { $("csError").style.display = "none"; $("csError").textContent = ""; }
+function setCsStatus(msg, ok) {
+  $("csStatus").textContent = msg;
+  $("csStatus").classList.toggle("ok", !!ok);
+}
+function updateCsCount() {
+  const t = $("csOutput").value.trim();
+  $("csCount").textContent = t ? (t.split(/\s+/).length + " words · " + t.length + " chars") : "";
+}
+$("csOutput").addEventListener("input", updateCsCount);
+
+$("csBtn").addEventListener("click", async () => {
+  if (csController) { csController.abort(); return; }
+
+  clearCsError();
+  const key = AI.key();
+  if (!key) { $("settingsBox").open = true; return showCsError(AI.missingKeyMsg()); }
+
+  const location = $("csLocation").value.trim();
+  const name = $("csName").value.trim();
+  const past = $("csPast").value.trim();
+  const clinical = $("csClinical").value.trim();
+  const concern = $("csConcern").value.trim();
+  const csPastShots = shotsOf($("csPast"));
+  const csClinShots = shotsOf($("csClinical"));
+  const allShots = [...csPastShots, ...csClinShots];
+  if (!name && !location) return showCsError("Add a location or name (bed/initials) so the patient can be identified in the list.");
+  if (!past && !clinical && !allShots.length) return showCsError("Add some past medical details or clinical data.");
+  const blocked = shotsBlocked(allShots);
+  if (blocked) return showCsError(blocked);
+
+  const sections = [
+    { text: "PATIENT DETAILS:\n" + (past || (csPastShots.length ? "(see attached screenshots)" : "")), shots: csPastShots },
+    { text: "LATEST CLINICAL DATA:\n" + (clinical || (csClinShots.length ? "(see attached screenshots)" : "")), shots: csClinShots }
+  ];
+  if (concern) sections.push({ text: "CLINICAL CONCERN:\n" + concern });
+  const userMessage = withShots(sections);
+
+  csController = new AbortController();
+  $("csBtn").classList.add("is-cancel");
+  $("csBtn").innerHTML = '<span class="spinner"></span>Cancel';
+  setCsStatus("Generating case summary…");
+  try {
+    const sys = await loadPrompt(CONFIG.CASE_PROMPT, csController.signal);
+    const note = await callClaude(key, CONFIG.TRIAGE_MODEL, sys, userMessage, CONFIG.NOTE_MAX_TOKENS, csController.signal);
+    $("csOutput").value = note || "(No text returned.)";
+    updateCsCount();
+
+    const nowIso = new Date().toISOString();
+    const record = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      created: nowIso,
+      updatedAt: nowIso,
+      reviewedAt: null,
+      location, name,
+      pastMedical: past,
+      clinical,
+      concern,
+      updates: [],
+      caseSummary: note || "",
+      clinicalPicture: "",
+      impression: "",
+      systemPlans: "",
+      summary: "",
+      objective: "",
+      triageNote: "",
+      jobs: ""
+    };
+    setCsStatus("Saving patient to GitHub…");
+    try {
+      await mutateRemote(d => {
+        d.cases = upsertByName(d.cases, record);
+        return d;
+      }, "Add ICU2 " + LISTS.cases.label + ": " + (name || location));
+      renderTables();
+      setCsStatus("Done ✓ — saved to Case Summary Patients", true);
+    } catch (e) {
+      setCsStatus("");
+      showCsError("Case summary generated, but saving the patient failed: " + (e.message || e) +
+        "\nCheck your GitHub settings, then regenerate to save.");
+    }
+  } catch (e) {
+    setCsStatus("");
+    if (e.name !== "AbortError") showCsError(e.message || String(e));
+  } finally {
+    csController = null;
+    $("csBtn").classList.remove("is-cancel");
+    $("csBtn").innerHTML = "Generate Case Summary";
+  }
+});
+
+[$("csLocation"), $("csName"), $("csPast"), $("csClinical"), $("csConcern")].forEach(el => {
+  el.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); $("csBtn").click(); }
+  });
+});
+
+$("csCopyBtn").addEventListener("click", async () => {
+  const t = $("csOutput").value;
+  if (!t) return;
+  try { await navigator.clipboard.writeText(t); }
+  catch (e) { $("csOutput").select(); document.execCommand("copy"); }
+  flashCopied($("csCopyBtn"));
+});
+
+$("copyBtn").addEventListener("click", async () => {
+  const t = $("output").value;
+  if (!t) return;
+  try { await navigator.clipboard.writeText(t); }
+  catch (e) { $("output").select(); document.execCommand("copy"); }
+  flashCopied($("copyBtn"));
+});
+function flashCopied(btn, label) {
+  const orig = label || "Copy";
+  btn.textContent = "Copied ✓"; btn.classList.add("copied");
+  setTimeout(() => { btn.textContent = orig; btn.classList.remove("copied"); }, 1400);
+}
+async function copyText(text, btn, label) {
+  if (!text) return;
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+  }
+  flashCopied(btn, label);
+}
+
+/* ============================================================== *
+ *  Load + render lists                                           *
+ * ============================================================== */
+async function loadPatients(auto) {
+  const c = ghCfg();
+  const keys = Object.keys(LISTS);
+  if (!c.token) { if (!auto) keys.forEach(k => showListError(k, "Set your GitHub token in Settings first.")); return; }
+  keys.forEach(k => { clearListError(k); setListStatus(k, "Loading…"); });
+  try {
+    const { data: remote } = await getRemote();
+    data = remote;
+    renderTables();
+    keys.forEach(k => setListStatus(k, "Synced ✓ " + timeNow(), true));
+  } catch (e) {
+    keys.forEach(k => {
+      setListStatus(k, "");
+      showListError(k, "Couldn't load the patient list: " + (e.message || e));
+    });
+  }
+}
+$("inRefreshBtn").addEventListener("click", () => loadPatients(false));
+$("triRefreshBtn").addEventListener("click", () => loadPatients(false));
+$("cslRefreshBtn").addEventListener("click", () => loadPatients(false));
+
+function timeNow() {
+  const t = new Date();
+  return String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
+}
+function fmtDate(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  return d.getDate() + "/" + (d.getMonth() + 1) + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+
+function editableCell(td, p, field, listKey, onChange) {
+  const span = document.createElement("span");
+  span.className = "editable";
+  span.title = "Click to edit";
+  span.textContent = p[field] || "—";
+  span.addEventListener("click", () => {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "cell-edit";
+    input.value = p[field] || "";
+    td.replaceChild(input, span);
+    input.focus();
+    input.select();
+    let done = false;
+    const finish = (commit) => {
+      if (done) return;
+      done = true;
+      const v = input.value.trim();
+      td.replaceChild(span, input);
+      if (!commit || v === (p[field] || "")) return;
+      p[field] = v;
+      span.textContent = v || "—";
+      if (onChange) onChange();
+      setListStatus(listKey, "Saving…");
+      mutateRemote(d => {
+        const rec = d[listKey].find(x => x.id === p.id);
+        if (rec) rec[field] = v;
+        return d;
+      }, "Update ICU2 patient " + field).then(() => {
+        setListStatus(listKey, "Saved ✓ " + timeNow(), true);
+      }).catch(e => {
+        setListStatus(listKey, "");
+        showListError(listKey, "Save failed: " + (e.message || e));
+      });
+    };
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); finish(true); }
+      else if (e.key === "Escape") finish(false);
+    });
+    input.addEventListener("blur", () => finish(true));
+  });
+  td.appendChild(span);
+}
+
+function editableBlock(td, div, p, field, listKey, renderFn, bumpUpdated) {
+  td.title = "Double-click to edit";
+  td.addEventListener("dblclick", () => {
+    if (td.querySelector("textarea.block-edit")) return;
+    const box = document.createElement("textarea");
+    box.className = "block-edit";
+    box.value = p[field] || "";
+    box.spellcheck = false;
+    div.style.display = "none";
+    td.appendChild(box);
+    box.style.height = Math.max(box.scrollHeight + 2, 160) + "px";
+    box.focus();
+    let done = false;
+    const finish = (commit) => {
+      if (done) return;
+      done = true;
+      const v = box.value;
+      box.remove();
+      div.style.display = "";
+      if (!commit || v === (p[field] || "")) return;
+      p[field] = v;
+      if (bumpUpdated) p.updatedAt = new Date().toISOString();
+      div.innerHTML = renderFn(v);
+      setListStatus(listKey, "Saving…");
+      mutateRemote(d => {
+        const rec = d[listKey].find(x => x.id === p.id);
+        if (rec) {
+          rec[field] = v;
+          if (bumpUpdated) rec.updatedAt = p.updatedAt;
+        }
+        return d;
+      }, "Edit ICU2 " + field + ": " + (p.name || p.location || p.id)).then(() => {
+        setListStatus(listKey, "Saved ✓ " + timeNow(), true);
+        if (listKey === "inpatients") renderList("inpatients");
+      }).catch(e => {
+        setListStatus(listKey, "");
+        showListError(listKey, "Save failed: " + (e.message || e));
+      });
+    };
+    box.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); finish(true); }
+      else if (e.key === "Escape") finish(false);
+    });
+    box.addEventListener("blur", () => finish(true));
+  });
+}
+
+function renderTables() {
+  renderList("inpatients");
+  renderList("triaged");
+  renderList("cases");
+}
+
+function sortedList(listKey) {
+  const list = data[listKey];
+  if (listKey !== "inpatients") return list;
+  return [...list].sort((a, b) => {
+    if (!a.location && b.location) return 1;
+    if (a.location && !b.location) return -1;
+    return (a.location || "").localeCompare(b.location || "", undefined, { numeric: true, sensitivity: "base" });
+  });
+}
+
+/* ---- Upcoming timed jobs: lines containing "@" ---- */
+function parseTimeMinutes(s) {
+  const t = String(s).trim().toLowerCase();
+  const toMin = (h, min, ap) => {
+    if (ap === "pm" && h < 12) h += 12;
+    if (ap === "am" && h === 12) h = 0;
+    return (h < 24 && min < 60) ? h * 60 + min : null;
+  };
+  let m = t.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?/);
+  if (m) return toMin(+m[1], +m[2], m[3]);
+  m = t.match(/^(\d{1,2})\s*(am|pm)/);
+  if (m) return toMin(+m[1], 0, m[2]);
+  m = t.match(/^(\d{2})(\d{2})(?:h|hrs)?\b/);
+  if (m) return toMin(+m[1], +m[2]);
+  m = t.match(/^(\d{1,2})(?:h|hrs)?\b/);
+  if (m) return toMin(+m[1], 0);
+  return null;
+}
+
+function upcomingItems(listKey) {
+  const items = [];
+  for (const p of data[listKey]) {
+    for (const line of (p.jobs || "").split("\n")) {
+      const idx = line.indexOf("@");
+      if (idx === -1 || !line.trim()) continue;
+      const task = line.slice(0, idx).replace(/^[-•*\s]+/, "").trim();
+      const time = line.slice(idx + 1).trim();
+      items.push({
+        who: [p.location, p.name].filter(Boolean).join(" · "),
+        task: task || "(see plans/job list)",
+        time,
+        sort: parseTimeMinutes(time)
+      });
+    }
+  }
+  items.sort((a, b) => (a.sort === null ? 9999 : a.sort) - (b.sort === null ? 9999 : b.sort));
+  return items;
+}
+
+function renderUpcoming(listKey) {
+  const el = $(LISTS[listKey].upcoming);
+  const items = upcomingItems(listKey);
+  el.innerHTML = "";
+  if (!items.length) { el.style.display = "none"; return; }
+  el.style.display = "";
+  const head = document.createElement("span");
+  head.className = "eyebrow";
+  head.textContent = "⏰ Upcoming";
+  el.appendChild(head);
+  for (const it of items) {
+    const row = document.createElement("div");
+    row.className = "up-item";
+    const time = document.createElement("span");
+    time.className = "up-time";
+    time.textContent = it.time ? "@ " + it.time : "@";
+    const who = document.createElement("span");
+    who.className = "up-who";
+    who.textContent = it.who || "—";
+    const task = document.createElement("span");
+    task.className = "up-task";
+    task.textContent = it.task;
+    row.appendChild(time);
+    row.appendChild(who);
+    row.appendChild(task);
+    el.appendChild(row);
+  }
+}
+
+/* ---- Location filter (inpatient list): All / ICU / HD ---- */
+let inLocFilter = "all";
+function locGroup(p) {
+  const s = (p.location || "").toLowerCase();
+  if (/\bhdu?\b|high[\s-]?dep/.test(s)) return "hd";
+  if (/\b[msnc]?icu\b|\bitu\b|intensive/.test(s)) return "icu";
+  return "other";
+}
+function applyLocFilter(listKey, list) {
+  if (listKey !== "inpatients" || inLocFilter === "all") return list;
+  return list.filter(p => locGroup(p) === inLocFilter);
+}
+function renderLocCounts(list) {
+  const n = { all: list.length, icu: 0, hd: 0 };
+  for (const p of list) { const g = locGroup(p); if (g !== "other") n[g]++; }
+  for (const btn of $("inLocFilter").querySelectorAll("button")) {
+    const loc = btn.dataset.loc;
+    btn.textContent = loc.toUpperCase().replace("ALL", "All") + " (" + n[loc] + ")";
+    btn.classList.toggle("on", loc === inLocFilter);
+  }
+}
+
+function matchesSearch(p, q) {
+  return ["location", "name", "summary", "objective", "clinicalPicture", "impression", "systemPlans", "jobs", "triageNote", "pastMedical", "clinical", "concern", "caseSummary"]
+    .some(f => (p[f] || "").toLowerCase().includes(q));
+}
+
+function renderList(listKey) {
+  const body = $(LISTS[listKey].body);
+  const all = sortedList(listKey);
+  const q = (searchTerms[listKey] || "").trim().toLowerCase();
+  const searched = q ? all.filter(p => matchesSearch(p, q)) : all;
+  const list = applyLocFilter(listKey, searched);
+  if (listKey === "inpatients") renderLocCounts(searched);
+  body.innerHTML = "";
+  const emptyEl = $(LISTS[listKey].empty);
+  emptyEl.style.display = list.length ? "none" : "";
+  emptyEl.textContent = (searched.length && !list.length)
+    ? "No patients in " + inLocFilter.toUpperCase() + " — switch the filter to All to see the rest."
+    : (all.length && !list.length)
+      ? "No patients match the search."
+      : LISTS[listKey].emptyText;
+  if (listKey === "inpatients") renderInpatients(list);
+  else for (const p of list) (listKey === "cases" ? buildCaseRow : buildRow)(p, listKey, body);
+  if (LISTS[listKey].upcoming) renderUpcoming(listKey);
+  refreshPatNav();
+}
+
+$("inSearch").addEventListener("input", () => { searchTerms.inpatients = $("inSearch").value; renderList("inpatients"); });
+$("inSearch").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { e.preventDefault(); $("inSearch").value = ""; searchTerms.inpatients = ""; renderList("inpatients"); }
+  if (e.key === "Enter") { const first = $("inBody").firstElementChild; if (first) first.click(); }
+});
+$("inLocFilter").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-loc]");
+  if (!btn) return;
+  inLocFilter = btn.dataset.loc;
+  renderList("inpatients");
+});
+$("triSearch").addEventListener("input", () => { searchTerms.triaged = $("triSearch").value; renderList("triaged"); });
+$("cslSearch").addEventListener("input", () => { searchTerms.cases = $("cslSearch").value; renderList("cases"); });
+
+function wireDeleteAll(btnId, listKey, listName) {
+  $(btnId).addEventListener("click", async () => {
+    const n = data[listKey].length;
+    if (!n) { setListStatus(listKey, "Nothing to delete."); return; }
+    if (!confirm("⚠ Delete ALL " + n + " patient" + (n === 1 ? "" : "s") + " from the " + listName + "?\n\nThis permanently removes the entire list on all your devices and cannot be undone.")) return;
+    clearListError(listKey);
+    $(btnId).disabled = true;
+    setListStatus(listKey, "Deleting all…");
+    try {
+      await mutateRemote(d => { d[listKey] = []; return d; }, "Delete all ICU2 " + listName.toLowerCase() + " patients");
+      renderTables();
+      setListStatus(listKey, "All patients deleted ✓", true);
+    } catch (e) {
+      setListStatus(listKey, "");
+      showListError(listKey, "Delete all failed: " + (e.message || e));
+    } finally {
+      $(btnId).disabled = false;
+    }
+  });
+}
+wireDeleteAll("inDeleteAllBtn", "inpatients", "Inpatient List");
+wireDeleteAll("triDeleteAllBtn", "triaged", "Triaged Patient List");
+wireDeleteAll("cslDeleteAllBtn", "cases", "Case Summary Patients");
+
+// De-identified stored content only — name/location are never sent to the API.
+function caseContextOf(p) {
+  return "PATIENT DETAILS:\n" + ((p.pastMedical || "").trim() || "(none provided)") +
+    "\n\nLATEST CLINICAL DATA:\n" + ((p.clinical || "").trim() || "(none provided)") +
+    ((p.clinicalPicture || "").trim() ? "\n\nCLINICAL PICTURE (A-L):\n" + p.clinicalPicture.trim() : "") +
+    ((p.impression || "").trim() ? "\n\nIMPRESSION:\n" + p.impression.trim() : "") +
+    ((p.systemPlans || "").trim() ? "\n\nDETAILED SYSTEM PLANS:\n" + p.systemPlans.trim() : "") +
+    ((p.summary || "").trim() ? "\n\nSUMMARISED HISTORY:\n" + p.summary.trim() : "") +
+    ((p.objective || "").trim() ? "\n\nOBJECTIVE STATUS (B-I):\n" + p.objective.trim() : "") +
+    ((p.concern || "").trim() ? "\n\nCLINICAL CONCERN:\n" + p.concern.trim() : "") +
+    ((p.caseSummary || "").trim() && p.caseSummary !== p.triageNote ? "\n\nCASE SUMMARY:\n" + p.caseSummary.trim() : "") +
+    ((p.triageNote || "").trim() ? "\n\nICU TRIAGE NOTE:\n" + p.triageNote.trim() : "") +
+    ((p.jobs || "").trim() ? "\n\nCURRENT PLANS / JOB LIST:\n" + p.jobs.trim() : "");
+}
+
+/* ============================================================== *
+ *  Prompt loader + Review notes                                  *
+ * ============================================================== */
+const promptCache = new Map();
+async function loadPrompt(url, signal) {
+  if (promptCache.has(url)) return promptCache.get(url);
+  const r = await fetch(url, { cache: "no-store", signal });
+  if (!r.ok) throw new Error("Couldn't load prompt: " + url);
+  const t = await r.text();
+  promptCache.set(url, t);
+  return t;
+}
+
+function noteControl(p, label, promptUrl, colSpan) {
+  const btn = document.createElement("button");
+  btn.className = "ghost-btn";
+  btn.type = "button";
+  btn.textContent = label;
+
+  const row = document.createElement("tr");
+  row.className = "detail-row";
+  row.style.display = "none";
+  const td = document.createElement("td");
+  td.colSpan = colSpan;
+  td.className = "note-editor";
+
+  const head = document.createElement("div");
+  head.className = "letter-head";
+  const eyebrow = document.createElement("span");
+  eyebrow.className = "eyebrow";
+  eyebrow.style.margin = "0";
+  eyebrow.textContent = label.replace(/^Create /, "");
+  const copyBtn = document.createElement("button");
+  copyBtn.className = "ghost-btn";
+  copyBtn.type = "button";
+  copyBtn.textContent = "Copy";
+  copyBtn.style.display = "none";
+  head.appendChild(eyebrow);
+  head.appendChild(copyBtn);
+
+  const note = document.createElement("p");
+  note.className = "ask-note";
+  note.textContent = "Enter this review's results/vitals and your suggested plans; the model merges them with the stored case context. Nothing identifying is sent.";
+
+  const mkField = (labelText, placeholder) => {
+    const field = document.createElement("div");
+    field.className = "field";
+    const lbl = document.createElement("label");
+    lbl.className = "lbl";
+    lbl.textContent = labelText;
+    const box = document.createElement("textarea");
+    box.placeholder = placeholder;
+    field.appendChild(lbl);
+    field.appendChild(box);
+    return { field, box };
+  };
+  const results = mkField("Latest results & vitals",
+    "Today's obs, oxygen device/flow or vent settings, inotropes, sedation, bloods, gases…");
+  const suggest = mkField("Suggestions",
+    "Your plans — one per line…");
+
+  const genBtn = document.createElement("button");
+  genBtn.className = "generate";
+  genBtn.type = "button";
+  genBtn.textContent = "Generate note";
+
+  const err = document.createElement("div");
+  err.className = "ask-error";
+
+  const out = document.createElement("div");
+  out.className = "letter-pre";
+  out.style.display = "none";
+
+  td.appendChild(head);
+  td.appendChild(note);
+  td.appendChild(results.field);
+  td.appendChild(suggest.field);
+  td.appendChild(genBtn);
+  td.appendChild(err);
+  td.appendChild(out);
+  row.appendChild(td);
+
+  let noteText = "";
+  let controller = null;
+  const setLoading = (on) => {
+    if (on) {
+      genBtn.classList.add("is-cancel");
+      genBtn.innerHTML = '<span class="spinner"></span>Cancel';
+    } else {
+      genBtn.classList.remove("is-cancel");
+      genBtn.textContent = noteText ? "Regenerate" : "Generate note";
+    }
+  };
+
+  genBtn.addEventListener("click", async () => {
+    if (controller) { controller.abort(); return; }
+    err.style.display = "none";
+    const key = AI.key();
+    if (!key) {
+      $("settingsBox").open = true;
+      err.textContent = AI.missingKeyMsg();
+      err.style.display = "block";
+      return;
+    }
+    controller = new AbortController();
+    setLoading(true);
+    try {
+      const sys = await loadPrompt(promptUrl, controller.signal);
+      const userMessage = caseContextOf(p) +
+        "\n\nLATEST RESULTS & VITALS (entered at this review):\n" + (results.box.value.trim() || "(none entered)") +
+        "\n\nSUGGESTED PLANS (entered at this review):\n" + (suggest.box.value.trim() || "(none entered)");
+      const text = await callClaude(key, CONFIG.MODEL, sys, userMessage, CONFIG.REVIEW_MAX_TOKENS, controller.signal);
+      noteText = text || "";
+      out.textContent = noteText || "(No text returned.)";
+      out.style.display = "";
+      copyBtn.style.display = noteText ? "" : "none";
+    } catch (e) {
+      if (e.name !== "AbortError") { err.textContent = e.message || String(e); err.style.display = "block"; }
+    } finally {
+      controller = null;
+      setLoading(false);
+    }
+  });
+
+  copyBtn.addEventListener("click", () => copyText(noteText, copyBtn));
+
+  btn.addEventListener("click", () => {
+    const open = row.style.display !== "none";
+    row.style.display = open ? "none" : "";
+    btn.textContent = open ? label : "Hide";
+    if (!open) results.box.focus();
+  });
+
+  return { btn, row };
+}
+
+function buildRow(p, listKey, body) {
+  const tr = document.createElement("tr");
+
+  const tdLoc = document.createElement("td");
+  tdLoc.className = "loc";
+  editableCell(tdLoc, p, "location", listKey);
+  tr.appendChild(tdLoc);
+
+  const tdName = document.createElement("td");
+  tdName.className = "name";
+  editableCell(tdName, p, "name", listKey);
+  const meta = document.createElement("div");
+  meta.className = "rowmeta";
+  meta.textContent = fmtDate(p.created);
+  tdName.appendChild(meta);
+  tr.appendChild(tdName);
+
+  const tdSum = document.createElement("td");
+  tdSum.className = "summary";
+  const sumDiv = document.createElement("div");
+  sumDiv.innerHTML = summaryHtml(p.summary || "");
+  tdSum.appendChild(sumDiv);
+  editableBlock(tdSum, sumDiv, p, "summary", listKey, v => summaryHtml(v || ""));
+  tr.appendChild(tdSum);
+
+  const tdObj = document.createElement("td");
+  tdObj.className = "objective";
+  const objText = document.createElement("div");
+  objText.className = "objtext";
+  objText.innerHTML = objectiveHtml(p.objective);
+  tdObj.appendChild(objText);
+  editableBlock(tdObj, objText, p, "objective", listKey, objectiveHtml);
+  tr.appendChild(tdObj);
+
+  const tdJobs = document.createElement("td");
+  tdJobs.className = "jobs";
+  const jobBox = document.createElement("textarea");
+  jobBox.className = "jobbox";
+  jobBox.placeholder = "Plans / jobs…";
+  jobBox.value = p.jobs || "";
+  jobBox.addEventListener("input", () => {
+    queueFieldSave(listKey, p.id, "jobs", jobBox.value, "Update ICU2 job list");
+    renderUpcoming(listKey);
+  });
+  tdJobs.appendChild(jobBox);
+  tr.appendChild(tdJobs);
+
+  const tdAct = document.createElement("td");
+  tdAct.className = "actions";
+  const askBtn = document.createElement("button");
+  askBtn.className = "ghost-btn";
+  askBtn.type = "button";
+  askBtn.textContent = "Ask";
+  tdAct.appendChild(askBtn);
+
+  let noteBtn = null;
+  let review = null;
+  if (listKey === "triaged") {
+    noteBtn = document.createElement("button");
+    noteBtn.className = "ghost-btn";
+    noteBtn.type = "button";
+    noteBtn.textContent = "Note";
+    tdAct.appendChild(noteBtn);
+
+    review = noteControl(p, "Create Review Note", CONFIG.REVIEW_PROMPT, 6);
+    tdAct.appendChild(review.btn);
+
+    const moveBtn = document.createElement("button");
+    moveBtn.className = "ghost-btn";
+    moveBtn.type = "button";
+    moveBtn.textContent = "→ Inpatient";
+    moveBtn.addEventListener("click", async () => {
+      moveBtn.disabled = true;
+      setListStatus("triaged", "Moving…");
+      try {
+        await mutateRemote(d => {
+          const rec = d.triaged.find(x => x.id === p.id);
+          if (rec) {
+            rec.updatedAt = new Date().toISOString();
+            d.triaged = d.triaged.filter(x => x.id !== p.id);
+            d.inpatients = upsertByName(d.inpatients, rec);
+          }
+          return d;
+        }, "Move ICU2 patient to inpatient list: " + (p.name || p.location || p.id));
+        renderTables();
+        setListStatus("triaged", "Moved to Inpatient List ✓", true);
+      } catch (e) {
+        moveBtn.disabled = false;
+        setListStatus("triaged", "");
+        showListError("triaged", "Move failed: " + (e.message || e));
+      }
+    });
+    tdAct.appendChild(moveBtn);
+  }
+
+  const delBtn = document.createElement("button");
+  delBtn.className = "ghost-btn danger";
+  delBtn.type = "button";
+  delBtn.textContent = "Delete";
+  tdAct.appendChild(delBtn);
+  tr.appendChild(tdAct);
+  body.appendChild(tr);
+  if (review) body.appendChild(review.row);
+
+  if (noteBtn) {
+    const trNote = document.createElement("tr");
+    trNote.className = "detail-row";
+    trNote.style.display = "none";
+    const tdNote = document.createElement("td");
+    tdNote.colSpan = 6;
+    const head = document.createElement("div");
+    head.className = "letter-head";
+    const eyebrow = document.createElement("span");
+    eyebrow.className = "eyebrow";
+    eyebrow.style.margin = "0";
+    eyebrow.textContent = "Triage note";
+    const copyNote = document.createElement("button");
+    copyNote.className = "ghost-btn";
+    copyNote.type = "button";
+    copyNote.textContent = "Copy";
+    head.appendChild(eyebrow);
+    head.appendChild(copyNote);
+    const noteBox = document.createElement("textarea");
+    noteBox.className = "note-edit";
+    noteBox.placeholder = "(No triage note stored.)";
+    noteBox.value = p.triageNote || "";
+    noteBox.spellcheck = false;
+    noteBox.addEventListener("input", () => {
+      autoGrow(noteBox);
+      queueFieldSave(listKey, p.id, "triageNote", noteBox.value, "Edit ICU2 triage note: " + (p.name || p.id));
+    });
+    copyNote.addEventListener("click", () => copyText(noteBox.value, copyNote));
+    tdNote.appendChild(head);
+    tdNote.appendChild(noteBox);
+    trNote.appendChild(tdNote);
+    body.appendChild(trNote);
+
+    noteBtn.addEventListener("click", () => {
+      const open = trNote.style.display !== "none";
+      trNote.style.display = open ? "none" : "";
+      noteBtn.textContent = open ? "Note" : "Hide note";
+      if (!open) autoGrow(noteBox);
+    });
+  }
+
+  const trAsk = document.createElement("tr");
+  trAsk.className = "detail-row";
+  trAsk.style.display = "none";
+  const tdAsk = document.createElement("td");
+  tdAsk.colSpan = 6;
+  const ask = askPanel(() => p, listKey);
+  tdAsk.appendChild(ask.el);
+  trAsk.appendChild(tdAsk);
+  body.appendChild(trAsk);
+
+  askBtn.addEventListener("click", () => {
+    const open = trAsk.style.display !== "none";
+    trAsk.style.display = open ? "none" : "";
+    askBtn.textContent = open ? "Ask" : "Hide ask";
+    if (!open) ask.input.focus();
+  });
+
+  delBtn.addEventListener("click", () => deletePatient(p, listKey, delBtn));
+}
+
+function askPanel(getP, listKey) {
+  const askHead = document.createElement("div");
+  askHead.className = "letter-head";
+  const askEyebrow = document.createElement("span");
+  askEyebrow.className = "eyebrow";
+  askEyebrow.style.margin = "0";
+  askEyebrow.textContent = "Ask about this patient";
+  const askClear = document.createElement("button");
+  askClear.className = "ghost-btn";
+  askClear.type = "button";
+  askClear.textContent = "New conversation";
+  askHead.appendChild(askEyebrow);
+  askHead.appendChild(askClear);
+
+  const askNote = document.createElement("p");
+  askNote.className = "ask-note";
+  askNote.textContent = "Uses the stored A–L Clinical Picture, impression, summary, objective status" +
+    (listKey === "triaged" ? " and triage note" : "") +
+    " as context. Nothing identifying is sent.";
+
+  const thread = document.createElement("div");
+  thread.className = "thread";
+  const askErr = document.createElement("div");
+  askErr.className = "ask-error";
+  const askRow = document.createElement("div");
+  askRow.className = "ask-row";
+  const askField = document.createElement("div");
+  askField.className = "field";
+  const askInput = document.createElement("textarea");
+  askInput.className = "ask-input";
+  askInput.placeholder = "e.g. Would you extubate today or continue a slow wean?";
+  askField.appendChild(askInput);
+  const askSend = document.createElement("button");
+  askSend.className = "generate";
+  askSend.type = "button";
+  askSend.textContent = "Ask";
+  askRow.appendChild(askField);
+  askRow.appendChild(askSend);
+  const askHint = document.createElement("div");
+  askHint.className = "kbd-hint";
+  askHint.innerHTML = 'Press <span class="kbd">Ctrl/⌘ + Enter</span> to ask.';
+
+  const wrap = document.createElement("div");
+  [askHead, askNote, thread, askErr, askRow, askHint].forEach(el => wrap.appendChild(el));
+
+  let askMessages = [];
+  let askController = null;
+  const showAskErr = (m) => { askErr.textContent = m; askErr.style.display = "block"; };
+  const clearAskErr = () => { askErr.style.display = "none"; askErr.textContent = ""; };
+
+  function renderThread() {
+    thread.innerHTML = "";
+    for (const m of askMessages) {
+      const div = document.createElement("div");
+      div.className = "msg " + m.role;
+      const who = document.createElement("span");
+      who.className = "who";
+      who.textContent = m.role === "user" ? "You" : "AI";
+      div.appendChild(who);
+      if (m.role === "assistant" && window.marked) {
+        const bodyDiv = document.createElement("div");
+        bodyDiv.className = "md";
+        bodyDiv.innerHTML = marked.parse(m.content, { breaks: true });
+        div.appendChild(bodyDiv);
+      } else {
+        div.appendChild(document.createTextNode(m.content));
+      }
+      thread.appendChild(div);
+    }
+  }
+
+  askClear.addEventListener("click", () => {
+    askMessages = []; renderThread(); clearAskErr(); askInput.focus();
+  });
+
+  const setAskLoading = (on) => {
+    if (on) {
+      askSend.classList.add("is-cancel");
+      askSend.innerHTML = '<span class="spinner"></span>Cancel';
+    } else {
+      askSend.classList.remove("is-cancel");
+      askSend.innerHTML = "Ask";
+    }
+  };
+
+  askSend.addEventListener("click", async () => {
+    if (askController) { askController.abort(); return; }
+
+    clearAskErr();
+    const key = AI.key();
+    const q = askInput.value.trim();
+    if (!key) { $("settingsBox").open = true; return showAskErr(AI.missingKeyMsg()); }
+    if (!q) return showAskErr("Type a question first.");
+
+    askMessages.push({ role: "user", content: q });
+    renderThread();
+    askInput.value = "";
+    askController = new AbortController();
+    setAskLoading(true);
+
+    const caseContext = caseContextOf(getP());
+
+    try {
+      const text = await AI.call({
+        key,
+        kind: /opus|v4-pro/.test(CONFIG.ASK_MODEL) ? "ask" : "default",
+        systems: [
+          { text: ASK_SYSTEM, cache: true },
+          { text: "--- CASE INFORMATION ---\n" + caseContext }
+        ],
+        messages: askMessages.map(m => ({ role: m.role, content: m.content })),
+        maxTokens: CONFIG.ASK_MAX_TOKENS,
+        signal: askController.signal
+      });
+      askMessages.push({ role: "assistant", content: text || "(No response.)" });
+      renderThread();
+    } catch (e) {
+      askMessages.pop();
+      renderThread();
+      askInput.value = q;
+      if (e.name !== "AbortError") showAskErr(e.message || String(e));
+    } finally {
+      askController = null;
+      setAskLoading(false);
+      askInput.focus();
+    }
+  });
+
+  askInput.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); askSend.click(); }
+  });
+
+  return { el: wrap, input: askInput };
+}
+
+async function deletePatient(p, listKey, btn) {
+  const label = [p.location, p.name].filter(Boolean).join(" · ") || "this patient";
+  if (!confirm("Delete " + label + " from the list? This removes it on all devices.")) return;
+  btn.disabled = true;
+  setListStatus(listKey, "Deleting…");
+  try {
+    await mutateRemote(d => {
+      d[listKey] = d[listKey].filter(x => x.id !== p.id);
+      return d;
+    }, "Remove ICU2 " + LISTS[listKey].label + ": " + (p.name || p.location || p.id));
+    renderTables();
+    setListStatus(listKey, "Deleted ✓", true);
+  } catch (e) {
+    btn.disabled = false;
+    setListStatus(listKey, "");
+    showListError(listKey, "Delete failed: " + (e.message || e));
+  }
+}
+
+/* ============================================================== *
+ *  Inpatient List — names | Rounding / Clinical Picture | tools  *
+ * ============================================================== */
+function make(tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text != null) el.textContent = text;
+  if (tag === "button") el.type = "button";
+  return el;
+}
+
+let inSelId = null;
+let inViewMode = "rounding";   // "rounding" | "clinical" (shared as you browse patients)
+const inPanels = new Map();
+
+function renderInpatients(list) {
+  const names = $("inBody");
+  names.innerHTML = "";
+  for (const p of list) {
+    const btn = make("button", "ip-name");
+    btn.dataset.id = p.id;
+    const pending = needsAiReview(p);
+    btn.title = [p.location, p.name].filter(Boolean).join(" · ") +
+      (pending ? " — awaiting VS Code AI review" : " — reviewed by VS Code AI");
+    btn.appendChild(make("span", "ip-loc", p.location || "—"));
+    btn.appendChild(make("span", "ip-nm", p.name || "—"));
+    const dot = make("span", "ip-dot" + (pending ? "" : " reviewed"));
+    btn.appendChild(dot);
+    btn.addEventListener("click", () => showInpatient(p.id));
+    names.appendChild(btn);
+  }
+  for (const id of [...inPanels.keys()]) {
+    if (!data.inpatients.some(x => x.id === id)) inPanels.delete(id);
+  }
+  if (!list.some(p => p.id === inSelId)) inSelId = list.length ? list[0].id : null;
+  showInpatient(inSelId);
+}
+
+function showInpatient(id) {
+  const p = id && data.inpatients.find(x => x.id === id);
+  inSelId = p ? p.id : null;
+  for (const btn of $("inBody").children) btn.classList.toggle("active", btn.dataset.id === inSelId);
+  const mid = $("inMid"), right = $("inTools");
+  if (!p) {
+    mid.innerHTML = "";
+    right.innerHTML = "";
+    if (data.inpatients.length) mid.appendChild(make("div", "ip-blank", "No patient selected."));
+    return;
+  }
+  const c = inPanel(p.id);
+  c.sync();
+  if (c.notePane.parentNode !== mid) {
+    mid.innerHTML = "";
+    right.innerHTML = "";
+    mid.appendChild(c.notePane);
+    right.appendChild(c.toolsPane);
+  }
+}
+
+function inPanel(id) {
+  let c = inPanels.get(id);
+  if (c) return c;
+  const listKey = "inpatients";
+  const pt = () => data.inpatients.find(x => x.id === id) || { id };
+
+  // --- middle pane: header + two-tab switcher (Rounding view | Clinical Picture) ---
+  const notePane = make("div");
+
+  const headBar = make("div", "ip-head-bar");
+  const head = make("div", "ip-head");
+  const locEl = make("span", "loc");
+  const nameEl = make("span", "name");
+  const dateEl = make("span", "rowmeta");
+  const revBadge = make("span", "review-badge");
+  [locEl, nameEl, dateEl, revBadge].forEach(el => head.appendChild(el));
+
+  const viewSwitch = make("div", "ip-view-switch");
+  const btnRound = make("button", "ip-view-btn", "Rounding view");
+  const btnClin = make("button", "ip-view-btn", "Clinical Picture");
+  viewSwitch.appendChild(btnRound);
+  viewSwitch.appendChild(btnClin);
+
+  headBar.appendChild(head);
+  headBar.appendChild(viewSwitch);
+  notePane.appendChild(headBar);
+
+  // ---- Tab 1: Rounding view (Summarised history, Objective B–I, Plans / Job list) ----
+  const roundPane = make("div");
+  const section = (parent, label, content, extraHeadBtn) => {
+    const sec = make("div", "card ip-sec");
+    if (extraHeadBtn) {
+      const h = make("div", "out-head");
+      h.appendChild(make("span", "eyebrow", label));
+      h.appendChild(extraHeadBtn);
+      sec.appendChild(h);
+    } else {
+      sec.appendChild(make("span", "eyebrow", label));
+    }
+    sec.appendChild(content);
+    parent.appendChild(sec);
+    return sec;
+  };
+
+  const sumHost = make("div");
+  const objHost = make("div");
+  const jobBox = make("textarea", "jobbox");
+  jobBox.placeholder = "Succinct, urgent-first ICU plans / jobs (add @ time for Upcoming)…";
+  jobBox.addEventListener("input", () => {
+    queueFieldSave(listKey, id, "jobs", jobBox.value, "Update ICU2 plans/job list");
+    renderUpcoming(listKey);
+  });
+  section(roundPane, "Summarised history", sumHost);
+  section(roundPane, "Objective (B–I)", objHost);
+  section(roundPane, "Plans / Job list", jobBox);
+
+  // ---- Tab 2: Clinical Picture (A–L Clinical Picture, Impression, Detailed System Plans, Update log) ----
+  const clinPane = make("div");
+  const cpCopyBtn = make("button", "ghost-btn", "Copy");
+  cpCopyBtn.addEventListener("click", () => copyText(pt().clinicalPicture || "", cpCopyBtn));
+  const cpHost = make("div");
+  section(clinPane, "Clinical Picture (A–L)", cpHost, cpCopyBtn);
+
+  const impCopyBtn = make("button", "ghost-btn", "Copy");
+  impCopyBtn.addEventListener("click", () => copyText(pt().impression || "", impCopyBtn));
+  const impHost = make("div");
+  section(clinPane, "Impression", impHost, impCopyBtn);
+
+  const spCopyBtn = make("button", "ghost-btn", "Copy");
+  const spBox = make("textarea", "sysplans-box");
+  spBox.placeholder = "Detailed diagnosis & system-based ICU plans (populated by VS Code AI or manual notes — autosaves to Git)…";
+  spBox.addEventListener("input", () => {
+    queueFieldSave(listKey, id, "systemPlans", spBox.value, "Update ICU2 detailed system plans");
+  });
+  spCopyBtn.addEventListener("click", () => copyText(spBox.value, spCopyBtn));
+  section(clinPane, "Detailed System Plans", spBox, spCopyBtn);
+
+  const logCard = make("div", "card ip-sec");
+  const logDetails = make("details", "upd-log");
+  const logSummary = make("summary", "", "Update history");
+  const logList = make("div", "upd-log-list");
+  logDetails.appendChild(logSummary);
+  logDetails.appendChild(logList);
+  logCard.appendChild(logDetails);
+  clinPane.appendChild(logCard);
+
+  notePane.appendChild(roundPane);
+  notePane.appendChild(clinPane);
+
+  const applyView = () => {
+    const isRound = inViewMode === "rounding";
+    btnRound.classList.toggle("active", isRound);
+    btnClin.classList.toggle("active", !isRound);
+    roundPane.style.display = isRound ? "" : "none";
+    clinPane.style.display = isRound ? "none" : "";
+  };
+  btnRound.addEventListener("click", () => { inViewMode = "rounding"; applyView(); });
+  btnClin.addEventListener("click", () => { inViewMode = "clinical"; applyView(); });
+
+  const sumRender = v => summaryHtml(v || "") || "—";
+  const editing = host => !!host.querySelector("input, textarea");
+  const cell = (host, field) => {
+    if (editing(host)) return;
+    host.innerHTML = "";
+    editableCell(host, pt(), field, listKey, () => renderList(listKey));
+  };
+  const block = (host, field, renderFn, extraCls, bumpUpdated) => {
+    if (editing(host)) return;
+    const box = make("div", "ip-block" + (extraCls ? " " + extraCls : ""));
+    const div = make("div");
+    div.innerHTML = renderFn(pt()[field]);
+    box.appendChild(div);
+    editableBlock(box, div, pt(), field, listKey, renderFn, bumpUpdated);
+    host.replaceChildren(box);
+  };
+
+  const renderUpdateLog = (p) => {
+    const updates = Array.isArray(p.updates) ? p.updates : [];
+    if (!updates.length) { logCard.style.display = "none"; return; }
+    logCard.style.display = "";
+    logSummary.textContent = "Update history (" + updates.length + ")";
+    logList.innerHTML = "";
+    for (const u of [...updates].reverse()) {
+      const item = make("div", "upd-log-item");
+      const meta = fmtDate(u.at) + (u.shotCount ? " · " + u.shotCount + " screenshot" + (u.shotCount === 1 ? "" : "s") : "");
+      item.appendChild(make("div", "upd-log-at", meta));
+      if (u.text) item.appendChild(make("div", "upd-log-txt", u.text));
+      logList.appendChild(item);
+    }
+  };
+
+  const sync = () => {
+    const p = pt();
+    applyView();
+    cell(locEl, "location");
+    cell(nameEl, "name");
+    const updStamp = p.updatedAt && p.updatedAt !== p.created ? " · upd " + fmtDate(p.updatedAt) : "";
+    dateEl.textContent = fmtDate(p.created) + updStamp;
+    if (needsAiReview(p)) {
+      revBadge.className = "review-badge pending";
+      revBadge.textContent = "Awaiting AI review";
+    } else {
+      revBadge.className = "review-badge done";
+      revBadge.textContent = "AI reviewed " + fmtDate(p.reviewedAt);
+    }
+    block(sumHost, "summary", sumRender, "", false);
+    block(objHost, "objective", objectiveHtml, "", false);
+    block(cpHost, "clinicalPicture", clinicalPictureHtml, "cp-block", true);
+    block(impHost, "impression", impressionHtml, "", true);
+    if (document.activeElement !== jobBox) jobBox.value = p.jobs || "";
+    if (document.activeElement !== spBox) spBox.value = p.systemPlans || "";
+    renderUpdateLog(p);
+  };
+
+  // --- right pane: Update + Ask + Delete ---
+  const toolsPane = make("div");
+
+  // 1–2x daily Update card (with shots.js thumbnail paste/drop; never touches Plans/Jobs)
+  const updCard = make("div", "card tool-card update-wrap");
+  const lbl = make("span", "eyebrow", "Update patient (1–2× daily)");
+  lbl.style.margin = "0";
+  const hint = make("p", "ask-note", "Paste latest vitals, labs, imaging, or ward round notes — or paste/drop screenshots. Smart-merges A–L Clinical Picture, Summarised history, Objective (B–I), and Impression. Leaves Plans / Job list untouched.");
+  const box = make("textarea", "update-box");
+  box.placeholder = "e.g. Weaned Norad to 0.01, extubated to HFNC 50/0.4, CRP 180 > 110, ward round note… (or paste screenshots)";
+  const row = make("div", "gen-row");
+  const runBtn = make("button", "generate", "Update");
+  const st = make("span", "status");
+  row.appendChild(runBtn);
+  row.appendChild(st);
+  const err = make("div", "err");
+  [lbl, hint, box, row, err].forEach(el => updCard.appendChild(el));
+  enableShots(box);
+  toolsPane.appendChild(updCard);
+
+  let updController = null;
+  const showUpdErr = (m) => { err.textContent = m; err.style.display = "block"; };
+  runBtn.addEventListener("click", async () => {
+    if (updController) { updController.abort(); return; }
+    err.style.display = "none"; err.textContent = "";
+    const key = AI.key();
+    if (!key) { $("settingsBox").open = true; return showUpdErr(AI.missingKeyMsg()); }
+    const updates = box.value.trim();
+    const updShots = shotsOf(box);
+    if (!updates && !updShots.length) return showUpdErr("Paste new vitals, labs, ward round notes, or screenshots first.");
+    const blocked = shotsBlocked(updShots);
+    if (blocked) return showUpdErr(blocked);
+
+    updController = new AbortController();
+    runBtn.classList.add("is-cancel");
+    runBtn.innerHTML = '<span class="spinner"></span>Cancel';
+    st.textContent = "Smart-merging A–L, summary, objective & impression…";
+    try {
+      const [cpSys, impSys, summarySys, objectiveSys] = await Promise.all([
+        loadPrompt(CONFIG.CLINICAL_PICTURE_PROMPT, updController.signal),
+        loadPrompt(CONFIG.IMPRESSION_PROMPT, updController.signal),
+        loadPrompt(CONFIG.SUMMARY_PROMPT, updController.signal),
+        loadPrompt(CONFIG.OBJECTIVE_PROMPT, updController.signal)
+      ]);
+      const before = pt();
+      const clock = currentClockLine();
+      const updBody = updates || "(see attached screenshots)";
+
+      const bundleSys = buildBundledSystem([
+        { tag: "CLINICAL_PICTURE", prompt: cpSys + CLINICAL_PICTURE_UPDATE_SUFFIX },
+        { tag: "IMPRESSION", prompt: impSys + IMPRESSION_UPDATE_SUFFIX },
+        { tag: "SUMMARY", prompt: summarySys + SUMMARY_UPDATE_SUFFIX },
+        { tag: "OBJECTIVE", prompt: objectiveSys + OBJECTIVE_UPDATE_SUFFIX }
+      ]);
+      const bundleMsg = withShots([
+        { text: clock },
+        { text: "EXISTING CLINICAL PICTURE:\n" + ((before.clinicalPicture || "").trim() || "(none)") },
+        { text: "EXISTING IMPRESSION:\n" + ((before.impression || "").trim() || "(none)") },
+        { text: "EXISTING SUMMARY:\n" + ((before.summary || "").trim() || "(none)") },
+        { text: "EXISTING OBJECTIVE:\n" + ((before.objective || "").trim() || "(none)") },
+        { text: "LATEST UPDATES:\n" + updBody, shots: updShots }
+      ]);
+
+      const bundleRaw = await callClaude(key, CONFIG.MODEL, bundleSys, bundleMsg, CONFIG.BUNDLE_MAX_TOKENS, updController.signal);
+      const parsed = parseBundledOutput(bundleRaw);
+      const newCp = parsed.CLINICAL_PICTURE || "";
+      const newImp = parsed.IMPRESSION || "";
+      const newSummary = parsed.SUMMARY || "";
+      const newObjective = parsed.OBJECTIVE || "";
+      if (!newCp && !newSummary && !newObjective) throw new Error("Couldn't parse the updated sections — please retry.");
+
+      const p = pt();
+      const nowIso = new Date().toISOString();
+      const t = new Date();
+      const stampText = updates + (updShots.length ? (updates ? "\n" : "") + "[" + updShots.length + " screenshot" + (updShots.length === 1 ? "" : "s") + " folded into A–L]" : "");
+      const stampedClinical = ((p.clinical || "").trim() ? p.clinical.trim() + "\n\n" : "") +
+        "UPDATE " + t.getDate() + "/" + (t.getMonth() + 1) + " " + timeNow() + ":\n" + stampText;
+      const logEntry = { at: nowIso, text: updates, shotCount: updShots.length };
+      const nextUpdates = [...(Array.isArray(p.updates) ? p.updates : []), logEntry];
+
+      p.clinicalPicture = (newCp || p.clinicalPicture || "").trim();
+      p.impression = (newImp || p.impression || "").trim();
+      p.summary = (newSummary || p.summary || "").trim();
+      p.objective = (newObjective || p.objective || "").trim();
+      p.clinical = stampedClinical;
+      p.updates = nextUpdates;
+      p.updatedAt = nowIso;
+      sync();
+
+      st.textContent = "Saving to GitHub…";
+      await mutateRemote(d => {
+        const rec = d[listKey].find(x => x.id === id);
+        if (rec) {
+          rec.clinicalPicture = p.clinicalPicture;
+          rec.impression = p.impression;
+          rec.summary = p.summary;
+          rec.objective = p.objective;
+          rec.clinical = stampedClinical;
+          rec.updates = nextUpdates;
+          rec.updatedAt = nowIso;
+        }
+        return d;
+      }, "Update ICU2 patient: " + (p.name || p.location || id));
+      box.value = "";
+      clearShots(box);
+      renderList("inpatients");
+      st.textContent = "Updated ✓ " + timeNow();
+      st.classList.add("ok");
+      setTimeout(() => { st.textContent = ""; st.classList.remove("ok"); }, 4000);
+    } catch (e) {
+      st.textContent = "";
+      if (e.name !== "AbortError") showUpdErr("Update failed: " + (e.message || e));
+    } finally {
+      updController = null;
+      runBtn.classList.remove("is-cancel");
+      runBtn.innerHTML = "Update";
+    }
+  });
+  box.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runBtn.click(); }
+  });
+
+  const askCard = make("div", "card tool-card");
+  askCard.appendChild(askPanel(pt, listKey).el);
+  toolsPane.appendChild(askCard);
+
+  const delBtn = make("button", "ghost-btn danger tool-del", "Delete patient");
+  delBtn.addEventListener("click", () => deletePatient(pt(), listKey, delBtn));
+  toolsPane.appendChild(delBtn);
+
+  c = { notePane, toolsPane, sync };
+  inPanels.set(id, c);
+  return c;
+}
+
+/* ============================================================== *
+ *  Case Summary Patients                                         *
+ * ============================================================== */
+function impressionLines(note) {
+  const out = [];
+  let inImp = false;
+  for (const raw of String(note || "").split("\n")) {
+    const line = raw.trim();
+    if (/^impression:?$/i.test(line)) { inImp = true; continue; }
+    if (/^plans?:?$/i.test(line)) break;
+    if (inImp && /^\d+\.\s/.test(line)) out.push(line);
+  }
+  return out;
+}
+
+function renderImpression(div, note) {
+  div.innerHTML = "";
+  const lines = impressionLines(note);
+  if (!lines.length) { div.textContent = "Open case summary"; return; }
+  for (const l of lines) {
+    const span = document.createElement("span");
+    span.className = "imp-line";
+    span.textContent = l;
+    div.appendChild(span);
+  }
+}
+
+function buildCaseRow(p, listKey, body) {
+  const tr = document.createElement("tr");
+
+  const tdLoc = document.createElement("td");
+  tdLoc.className = "loc";
+  editableCell(tdLoc, p, "location", listKey);
+  tr.appendChild(tdLoc);
+
+  const tdName = document.createElement("td");
+  tdName.className = "name";
+  editableCell(tdName, p, "name", listKey);
+  const meta = document.createElement("div");
+  meta.className = "rowmeta";
+  meta.textContent = fmtDate(p.created);
+  tdName.appendChild(meta);
+  tr.appendChild(tdName);
+
+  const tdImp = document.createElement("td");
+  tdImp.className = "impression";
+  tdImp.title = "Click to open the full case summary";
+  const impDiv = document.createElement("div");
+  renderImpression(impDiv, p.caseSummary);
+  tdImp.appendChild(impDiv);
+  tr.appendChild(tdImp);
+
+  const tdAct = document.createElement("td");
+  tdAct.className = "actions";
+  const toIn = document.createElement("button");
+  toIn.className = "ghost-btn";
+  toIn.type = "button";
+  toIn.textContent = "→ Inpatient";
+  const toTri = document.createElement("button");
+  toTri.className = "ghost-btn";
+  toTri.type = "button";
+  toTri.textContent = "→ Triaged";
+  tdAct.appendChild(toIn);
+  tdAct.appendChild(toTri);
+  tr.appendChild(tdAct);
+  body.appendChild(tr);
+
+  const trNote = document.createElement("tr");
+  trNote.className = "detail-row";
+  trNote.style.display = "none";
+  const tdNote = document.createElement("td");
+  tdNote.colSpan = 4;
+  const head = document.createElement("div");
+  head.className = "letter-head";
+  const eyebrow = document.createElement("span");
+  eyebrow.className = "eyebrow";
+  eyebrow.style.margin = "0";
+  eyebrow.textContent = "Case summary";
+  const copyNote = document.createElement("button");
+  copyNote.className = "ghost-btn";
+  copyNote.type = "button";
+  copyNote.textContent = "Copy";
+  head.appendChild(eyebrow);
+  head.appendChild(copyNote);
+  const noteBox = document.createElement("textarea");
+  noteBox.className = "note-edit";
+  noteBox.placeholder = "(No case summary stored.)";
+  noteBox.value = p.caseSummary || "";
+  noteBox.spellcheck = false;
+  noteBox.addEventListener("input", () => {
+    autoGrow(noteBox);
+    renderImpression(impDiv, noteBox.value);
+    queueFieldSave(listKey, p.id, "caseSummary", noteBox.value, "Edit ICU2 case summary: " + (p.name || p.id));
+  });
+  copyNote.addEventListener("click", () => copyText(noteBox.value, copyNote));
+  tdNote.appendChild(head);
+  tdNote.appendChild(noteBox);
+  trNote.appendChild(tdNote);
+  body.appendChild(trNote);
+
+  tdImp.addEventListener("click", () => {
+    const open = trNote.style.display !== "none";
+    trNote.style.display = open ? "none" : "";
+    if (!open) autoGrow(noteBox);
+  });
+
+  toIn.addEventListener("click", () => transferCase(p, "inpatients", [toIn, toTri]));
+  toTri.addEventListener("click", () => transferCase(p, "triaged", [toIn, toTri]));
+}
+
+async function transferCase(p, target, btns) {
+  clearListError("cases");
+  const key = AI.key();
+  if (!key) { $("settingsBox").open = true; return showListError("cases", AI.missingKeyMsg()); }
+  const label = target === "inpatients" ? "Inpatient List" : "Triaged Patient List";
+  btns.forEach(b => { b.disabled = true; });
+  setListStatus("cases", "Generating A–L clinical picture + summary + objective…");
+  try {
+    const [cpSys, impSys, summarySys, objectiveSys, jobsSys] = await Promise.all([
+      loadPrompt(CONFIG.CLINICAL_PICTURE_PROMPT),
+      loadPrompt(CONFIG.IMPRESSION_PROMPT),
+      loadPrompt(CONFIG.SUMMARY_PROMPT),
+      loadPrompt(CONFIG.OBJECTIVE_PROMPT),
+      target === "inpatients" ? loadPrompt(CONFIG.JOBS_PROMPT) : Promise.resolve(null)
+    ]);
+    const bundleSections = [
+      { tag: "CLINICAL_PICTURE", prompt: cpSys },
+      { tag: "IMPRESSION", prompt: impSys },
+      { tag: "SUMMARY", prompt: summarySys },
+      { tag: "OBJECTIVE", prompt: objectiveSys }
+    ];
+    if (target === "inpatients") bundleSections.push({ tag: "PLANS", prompt: jobsSys });
+    const bundleSys = buildBundledSystem(bundleSections);
+    const userMessage = currentClockLine() +
+      "\n\nPATIENT DETAILS:\n" + (p.pastMedical || "") +
+      "\n\nLATEST CLINICAL DATA:\n" + (p.clinical || "") +
+      (p.caseSummary ? "\n\nCASE SUMMARY:\n" + p.caseSummary : "");
+    const bundleRaw = await callClaude(key, CONFIG.MODEL, bundleSys, userMessage, CONFIG.BUNDLE_MAX_TOKENS);
+    const parsed = parseBundledOutput(bundleRaw);
+    const clinicalPicture = parsed.CLINICAL_PICTURE || "";
+    const impression = parsed.IMPRESSION || "";
+    const summary = parsed.SUMMARY || "";
+    const objective = parsed.OBJECTIVE || "";
+    const jobs = parsed.PLANS || "";
+    if (!clinicalPicture && !summary && !objective) throw new Error("Couldn't parse the structured response — please retry.");
+    setListStatus("cases", "Moving to " + label + "…");
+    const nowIso = new Date().toISOString();
+    await mutateRemote(d => {
+      const rec = d.cases.find(x => x.id === p.id);
+      if (rec) {
+        rec.caseSummary = p.caseSummary;
+        rec.summary = (summary || "").trim();
+        rec.objective = (objective || "").trim();
+        rec.clinicalPicture = (clinicalPicture || "").trim();
+        rec.impression = (impression || "").trim();
+        if (target === "inpatients" && !(rec.jobs || "").trim()) rec.jobs = (jobs || "").trim();
+        if (target === "triaged" && !(rec.triageNote || "").trim()) rec.triageNote = rec.caseSummary || "";
+        rec.updatedAt = nowIso;
+        d.cases = d.cases.filter(x => x.id !== p.id);
+        d[target] = upsertByName(d[target], rec);
+      }
+      return d;
+    }, "Move ICU2 case summary patient to " + label.toLowerCase() + ": " + (p.name || p.location || p.id));
+    renderTables();
+    setListStatus("cases", "Moved to " + label + " ✓", true);
+  } catch (e) {
+    btns.forEach(b => { b.disabled = false; });
+    setListStatus("cases", "");
+    showListError("cases", "Move failed: " + (e.message || e));
+  }
+}
+
+/* ============================================================== *
+ *  Debounced field autosave                                      *
+ * ============================================================== */
+function queueFieldSave(listKey, id, field, value, message) {
+  const local = data[listKey].find(p => p.id === id);
+  if (local) local[field] = value;
+  const tkey = listKey + ":" + id + ":" + field;
+  if (saveTimers.has(tkey)) clearTimeout(saveTimers.get(tkey));
+  setListStatus(listKey, "Editing…");
+  saveTimers.set(tkey, setTimeout(async () => {
+    saveTimers.delete(tkey);
+    setListStatus(listKey, "Saving…");
+    try {
+      await mutateRemote(d => {
+        const rec = d[listKey].find(x => x.id === id);
+        if (rec) rec[field] = value;
+        return d;
+      }, message);
+      setListStatus(listKey, "Saved ✓ " + timeNow(), true);
+    } catch (e) {
+      setListStatus(listKey, "");
+      showListError(listKey, "Autosave failed: " + (e.message || e));
+    }
+  }, 1500));
+}
+
+function autoGrow(el) {
+  el.style.height = "auto";
+  el.style.height = Math.max(el.scrollHeight + 2, 120) + "px";
+}
+
+/* ============================================================== *
+ *  Print — clean A4 landscape table of the inpatient list        *
+ * ============================================================== */
+$("printBtn").addEventListener("click", () => {
+  const list = applyLocFilter("inpatients", sortedList("inpatients"));
+  if (!list.length) { setListStatus("inpatients", "Nothing to print."); return; }
+  const title = "ICU Inpatient List" + (inLocFilter === "all" ? "" : " — " + inLocFilter.toUpperCase());
+  const rows = list.map(p => "<tr>" +
+    '<td class="loc">' + escapeHtml(p.location || "") + "</td>" +
+    "<td>" + escapeHtml(p.name || "") + "</td>" +
+    '<td class="sum">' + summaryHtml(p.summary || "") + "</td>" +
+    '<td class="sum">' + objectiveHtml(p.objective) + "</td>" +
+    '<td class="pre">' + escapeHtml(p.jobs || "") + "</td>" +
+    "</tr>").join("");
+  const now = new Date();
+  const html = "<!doctype html><html><head><meta charset='utf-8'><title>" + escapeHtml(title) + "</title><style>" +
+    "body{font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:6pt;color:#111;margin:0;}" +
+    "h1{font-size:9pt;margin:0 0 2px;}" +
+    ".meta{color:#555;font-size:6pt;margin:0 0 6px;}" +
+    "table{width:100%;border-collapse:collapse;table-layout:fixed;}" +
+    "th,td{border:1px solid #999;padding:3px 4px;text-align:left;vertical-align:top;overflow-wrap:anywhere;}" +
+    "th{background:#eee;font-size:5.5pt;text-transform:uppercase;letter-spacing:.05em;}" +
+    "td.loc{white-space:nowrap;font-weight:600;}" +
+    "td.sum{line-height:1.35;}" +
+    "td.pre{white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;font-size:5.5pt;line-height:1.4;}" +
+    "strong{font-weight:700;}" +
+    "tr{page-break-inside:avoid;}" +
+    "@page{size:A4 landscape;margin:18mm;}" +
+    "</style></head><body>" +
+    "<h1>" + escapeHtml(title) + "</h1>" +
+    '<p class="meta">' + list.length + " patient" + (list.length === 1 ? "" : "s") + " · printed " +
+      now.getDate() + "/" + (now.getMonth() + 1) + "/" + now.getFullYear() + " " + timeNow() + "</p>" +
+    "<table><colgroup>" + [5, 7, 52, 16, 20].map(w => '<col style="width:' + w + '%">').join("") + "</colgroup><thead><tr><th>Location</th><th>Name</th><th>Summarised history</th><th>Objective</th><th>Plans</th></tr></thead>" +
+    "<tbody>" + rows + "</tbody></table></body></html>";
+  const frame = document.createElement("iframe");
+  frame.style.position = "fixed";
+  frame.style.right = "0"; frame.style.bottom = "0";
+  frame.style.width = "0"; frame.style.height = "0"; frame.style.border = "0";
+  document.body.appendChild(frame);
+  frame.onload = () => {
+    setTimeout(() => {
+      frame.contentWindow.focus();
+      frame.contentWindow.print();
+      setTimeout(() => frame.remove(), 1000);
+    }, 50);
+  };
+  frame.srcdoc = html;
+});
+
+/* ============================================================== *
+ *  Commonly Used Texts (shared iculist-texts.json)               *
+ * ============================================================== */
+const TEXTS_PATH = "iculist-texts.json";
+const TEXTS_CACHE = "iculist_texts_cache_v1";
+const DEFAULT_TEXTS = [
+  {
+    id: "proc_central_line",
+    title: "Procedure for Central line",
+    body: `R IJ CVC insertion:
+Indication:
+
+- Cleansed with chlorhexidine and draped in the conventional sterile fashion
+- All lumens of triple lumen 16cm CVC catheter primed
+- R IJ localised using ultrasound guidance and relationship of vein to artery noted
+- Puncture site infiltrated with 1% lignocaine
+- Vein accessed via needle and guidewire advanced without hindrance via the needle
+- Guidewire position confirmed with US in transverse and longitudinal planes down to base of neck.
+- Venotomy tract created using a dilator via the guidewire
+- R IJ catheter railroaded via the guidewire
+- Guidewire removed once the catheter in place
+- Flow of all lumens tested
+- Catheter was secured in position with sutures
+- Insertion site covered with dressing.`
+  },
+  {
+    id: "proc_ia_line",
+    title: "Procedure for IA line",
+    body: `R radial intra-arterial line insertion:
+Indication: monitoring of haemodynamics, blood gases
+
+- Sterile technique used
+- R radial artery cleaned with chlorhexidine and draped
+- R radial arterial pulse identified
+- SC lignocaine 5mls given via SC needle, no blood aspirated
+- IA cannula inserted first time, good backflow achieved, advanced cannula, no resistance, good pulsatile backflow of blood observed from cannula
+- Connected to transducer
+- Good arterial waveform noted
+- IA line reinforced with tegaderm x 2`
+  },
+  {
+    id: "proc_idc",
+    title: "Procedure for IDC insertion",
+    body: `14Fr IDC insertion:
+Indication: strict input/output monitoring
+
+- Area cleaned and draped
+- Lidocaine gel used
+- 14Fr IDC passed inside urethra
+- Concentrated urine obtained
+- 10ml water used to inflate balloon
+- Foreskin returned
+- Patient tolerated procedure well`
+  },
+  {
+    id: "proc_central_line_removal",
+    title: "Procedure for Central line removal",
+    body: `R IJ central line removal:
+Done by:
+
+- Aseptic technique used
+- 2 sutures over vascular catheter cut
+- Catheter removed during Valsalva
+- Catheter tip intact
+- Haemostasis achieved with direct pressure after 5 minutes of direct application
+- Clear dressing applied
+
+Plan
+- Vitals 15 minutely for 1 hour followed by 4 hourly
+- Check dressing at 15 minutes, inform if bleeding
+- Inform medical officer if RR > 30, HR > 100, SBP < 100, severe chest pain or breathlessness
+- CRIB for 4 hours. At end of 4 hours ensure no bleeding from site before allowing patient to mobilise`
+  },
+  {
+    id: "proc_lumbar_puncture",
+    title: "Procedure for Lumbar puncture",
+    body: `Lumbar puncture:
+Performed by:
+Supervised by:
+Indication:
+
+- Lateral decubitus position with knees drawn to chest and neck flexed
+- Skin prepped with chlorhexidine
+- Local anaesthetic infiltrated at L3-L4 interspace
+- Spinal needle advanced with stylet in place
+- Stylet removed after feeling give
+- CSF return:
+- Opening pressure:  cmH2O
+- _ bottles of CSF specimen collected
+- Closing pressure:  cmH2O
+- Needle removed and sterile dressing applied
+- CBG done:`
+  },
+  {
+    id: "proc_intubation",
+    title: "Procedure for Intubation",
+    body: `Intubation (RSI):
+Performed by:
+Supervised by:
+Indication:
+
+- Airway assessment (LEMON):
+- Pre-oxygenated with NRBM 15L/min + NC 15L/min for apnoeic oxygenation
+- Induction:
+- Paralysis:
+- VL / DL, blade:
+- Grade of view (Cormack-Lehane):
+- Size _ ETT passed through cords under direct vision, first attempt
+- Cuff inflated, ETT secured at _ cm at teeth
+- Placement confirmed with continuous waveform ETCO2, bilateral chest rise and air entry, tube misting
+- No desaturation / hypotension / complications
+- Post-intubation sedation:
+- CXR and ABG ordered`
+  }
+];
+
+let textBlocks = [];
+let textsLoaded = false;
+const textTimers = new Map();
+
+function mergeTexts(remote) {
+  const byId = new Map((Array.isArray(remote) ? remote : [])
+    .filter(b => b && b.id).map(b => [b.id, b]));
+  const merged = DEFAULT_TEXTS.map(d => {
+    const r = byId.get(d.id);
+    return {
+      id: d.id,
+      title: (r && r.title) || d.title,
+      body: r && typeof r.body === "string" ? r.body : (d.body || "")
+    };
+  });
+  const known = new Set(DEFAULT_TEXTS.map(d => d.id));
+  for (const r of byId.values()) {
+    if (!known.has(r.id)) merged.push({ id: r.id, title: r.title || r.id, body: r.body || "" });
+  }
+  return merged;
+}
+
+function showTextsError(msg) {
+  const el = $("textsError");
+  el.textContent = msg || "";
+  el.style.display = msg ? "block" : "none";
+}
+function setTextsStatus(msg, ok) {
+  const el = $("textsStatus");
+  el.textContent = msg;
+  el.classList.toggle("ok", !!ok);
+}
+
+function autoSizeText(box) {
+  box.style.height = "auto";
+  const h = Math.min(Math.max(box.scrollHeight + 2, 150), 620);
+  box.style.height = h + "px";
+}
+function sizeAllTexts() {
+  for (const card of $("textsBody").children) if (card._box) autoSizeText(card._box);
+}
+
+function textCard(block) {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.dataset.id = block.id;
+
+  const head = document.createElement("div");
+  head.className = "out-head";
+  const eyebrow = document.createElement("span");
+  eyebrow.className = "eyebrow";
+  eyebrow.textContent = block.title;
+  const tools = document.createElement("div");
+  tools.className = "gen-row";
+  const stat = document.createElement("span");
+  stat.className = "status";
+  const copyBtn = document.createElement("button");
+  copyBtn.className = "ghost-btn";
+  copyBtn.type = "button";
+  copyBtn.textContent = "Copy";
+  tools.appendChild(stat);
+  tools.appendChild(copyBtn);
+  head.appendChild(eyebrow);
+  head.appendChild(tools);
+
+  const box = document.createElement("textarea");
+  box.className = "text-block";
+  box.spellcheck = false;
+  box.placeholder = "Empty — type or paste the wording you want for " + block.title.toLowerCase() +
+                    ", and it saves to GitHub as you type.";
+  box.value = block.body || "";
+
+  const syncBtn = () => { copyBtn.disabled = !box.value.trim(); };
+  syncBtn();
+
+  box.addEventListener("input", () => {
+    syncBtn();
+    autoSizeText(box);
+    queueTextSave(block.id, box.value, stat);
+  });
+  copyBtn.addEventListener("click", () => copyText(box.value, copyBtn));
+
+  card.appendChild(head);
+  card.appendChild(box);
+  card._box = box;
+  card._title = eyebrow;
+  card._syncBtn = syncBtn;
+  return card;
+}
+
+function renderTexts() {
+  const host = $("textsBody");
+  const cards = [...host.children];
+  const same = cards.length === textBlocks.length &&
+               cards.every((c, i) => c.dataset.id === textBlocks[i].id);
+  if (!same) {
+    host.innerHTML = "";
+    for (const b of textBlocks) host.appendChild(textCard(b));
+  } else {
+    cards.forEach((card, i) => {
+      const b = textBlocks[i];
+      if (card._title.textContent !== b.title) card._title.textContent = b.title;
+      const busy = textTimers.has(b.id) || document.activeElement === card._box;
+      if (!busy && card._box.value !== (b.body || "")) {
+        card._box.value = b.body || "";
+        card._syncBtn();
+      }
+    });
+  }
+  if ($("textsTab").style.display !== "none") sizeAllTexts();
+  applyTextSearch();
+}
+
+function applyTextSearch() {
+  const q = $("textsSearch").value.trim().toLowerCase();
+  let shown = 0;
+  for (const card of $("textsBody").children) {
+    const b = textBlocks.find(x => x.id === card.dataset.id) || {};
+    const hay = ((b.title || "") + "\n" + (card._box ? card._box.value : "")).toLowerCase();
+    const hit = !q || hay.includes(q);
+    card.style.display = hit ? "" : "none";
+    if (hit) shown++;
+  }
+  $("textsEmpty").style.display = shown ? "none" : "";
+  const total = textBlocks.length;
+  $("textsCount").textContent = q ? shown + " of " + total + " blocks" : total + (total === 1 ? " block" : " blocks");
+}
+
+async function loadTexts(auto) {
+  if (auto && textsLoaded) return;
+  if (!get(K.ghToken)) {
+    setTextsStatus(textsLoaded ? "" : "Add your GitHub token in Settings to sync these.");
+    return;
+  }
+  setTextsStatus("Loading…");
+  try {
+    const { list } = await getRemoteList(TEXTS_PATH);
+    const merged = mergeTexts(list);
+    for (const b of merged) {
+      const card = $("textsBody").querySelector('[data-id="' + b.id + '"]');
+      const busy = card && (textTimers.has(b.id) || document.activeElement === card._box);
+      if (busy) b.body = card._box.value;
+    }
+    textBlocks = merged;
+    textsLoaded = true;
+    set(TEXTS_CACHE, JSON.stringify(textBlocks));
+    renderTexts();
+    setTextsStatus("Synced " + timeNow(), true);
+    showTextsError("");
+  } catch (e) {
+    setTextsStatus("");
+    showTextsError("Couldn't load your texts: " + (e.message || e) + " — showing the last copy saved on this device.");
+  }
+}
+
+function queueTextSave(id, value, stat) {
+  const local = textBlocks.find(b => b.id === id);
+  if (local) local.body = value;
+  set(TEXTS_CACHE, JSON.stringify(textBlocks));
+  const say = (msg, ok) => { if (stat) { stat.textContent = msg; stat.classList.toggle("ok", !!ok); } };
+  if (textTimers.has(id)) clearTimeout(textTimers.get(id));
+  say("Editing…");
+  textTimers.set(id, setTimeout(async () => {
+    textTimers.delete(id);
+    say("Saving…");
+    try {
+      await mutateRemoteList(TEXTS_PATH, list => {
+        const next = mergeTexts(list);
+        const rec = next.find(b => b.id === id);
+        if (rec) rec.body = value;
+        else next.push({ id, title: (local && local.title) || id, body: value });
+        return next;
+      }, "Update commonly used texts");
+      say("Saved ✓ " + timeNow(), true);
+      showTextsError("");
+    } catch (e) {
+      say("");
+      showTextsError("Autosave failed: " + (e.message || e) + " — the text is kept on this device; press Refresh once you're back online.");
+    }
+  }, 1500));
+}
+
+$("textsSearch").addEventListener("input", applyTextSearch);
+$("textsRefresh").addEventListener("click", () => loadTexts(false));
+
+/* ============================================================== *
+ *  Init                                                          *
+ * ============================================================== */
+loadSettings();
+if (get(K.ghToken)) loadPatients(true);
+
+try { textBlocks = mergeTexts(JSON.parse(get(TEXTS_CACHE) || "[]")); }
+catch (e) { textBlocks = mergeTexts([]); }
+renderTexts();
+
+/* ============================================================== *
+ *  Quick jump — floating patient index on the left edge          *
+ * ============================================================== */
+function pnCellText(tr, cls) {
+  const td = tr.querySelector("td." + cls);
+  if (!td) return "";
+  const src = td.querySelector(".editable");
+  if (src) return (src.textContent || "").trim();
+  const copy = td.cloneNode(true);
+  for (const n of copy.querySelectorAll(".rowmeta")) n.remove();
+  return (copy.textContent || "").trim();
+}
+
+function pnRows() {
+  const out = [];
+  for (const tb of document.querySelectorAll("table.patients tbody")) {
+    if (!tb.getClientRects().length) continue;
+    for (const tr of tb.children) {
+      if (!tr.querySelector("td.loc") && !tr.querySelector("td.name")) continue;
+      out.push({ tr, loc: pnCellText(tr, "loc"), name: pnCellText(tr, "name") });
+    }
+  }
+  return out;
+}
+
+function pnBuild() {
+  const host = $("patNavList");
+  const rows = pnRows();
+  host.innerHTML = "";
+  if (!rows.length) {
+    const msg = document.createElement("div");
+    msg.className = "patnav-empty";
+    msg.textContent = "No patients on screen — open a patient list tab first.";
+    host.appendChild(msg);
+    return;
+  }
+  for (const r of rows) {
+    const b = document.createElement("button");
+    b.className = "patnav-item";
+    b.type = "button";
+    const loc = document.createElement("span");
+    loc.className = "pn-loc";
+    loc.textContent = r.loc || "—";
+    const nm = document.createElement("span");
+    nm.className = "pn-name";
+    nm.textContent = r.name || "—";
+    b.appendChild(loc);
+    b.appendChild(nm);
+    b.addEventListener("click", () => pnJump(r.tr));
+    host.appendChild(b);
+  }
+}
+
+let pnFlashTimer = null;
+function pnJump(tr) {
+  pnClose();
+  tr.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (pnFlashTimer) clearTimeout(pnFlashTimer);
+  for (const el of document.querySelectorAll("tr.pn-target")) el.classList.remove("pn-target");
+  tr.classList.add("pn-target");
+  pnFlashTimer = setTimeout(() => tr.classList.remove("pn-target"), 1800);
+}
+
+function pnOpen() {
+  pnBuild();
+  $("patNav").classList.add("open");
+  $("patNavTab").setAttribute("aria-expanded", "true");
+}
+function pnClose() {
+  $("patNav").classList.remove("open");
+  $("patNavTab").setAttribute("aria-expanded", "false");
+}
+
+function refreshPatNav() {
+  const on = pnRows().length > 0;
+  $("patNav").hidden = !on;
+  if (!on) pnClose();
+}
+
+$("patNavTab").addEventListener("click", pnOpen);
+$("patNavClose").addEventListener("click", pnClose);
+$("patNavBackdrop").addEventListener("click", pnClose);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $("patNav").classList.contains("open")) pnClose();
+});
+
+// ---------- ICU tools dropdown ----------
+(function () {
+  const tools = $("toolsBox"), settings = $("settingsBox");
+  tools.addEventListener("toggle", () => { if (tools.open) settings.open = false; });
+  settings.addEventListener("toggle", () => { if (settings.open) tools.open = false; });
+  document.addEventListener("click", (e) => { if (tools.open && !tools.contains(e.target)) tools.open = false; });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && tools.open) tools.open = false; });
+
+  $("toolList").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tool]");
+    if (!b) return;
+    $("toolList").querySelectorAll("[data-tool]").forEach((x) => x.classList.toggle("on", x === b));
+    tools.querySelectorAll("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== b.dataset.tool; });
+  });
+
+  let sex = "m";
+  const vts = [4, 5, 6, 7, 8];
+  function ibwCalc() {
+    const ht = parseFloat($("ibwHt").value);
+    if (!(ht > 0)) { $("ibwOut").hidden = true; return; }
+    const pbw = (sex === "m" ? 50 : 45.5) + 0.91 * (ht - 152.4);
+    $("ibwOut").hidden = false;
+    $("ibwVal").textContent = pbw.toFixed(1);
+    const cells = $("ibwOut").querySelectorAll("tbody td");
+    vts.forEach((k, i) => { cells[i].textContent = pbw > 0 ? Math.round(pbw * k) : "–"; });
+    $("ibwWarn").textContent = ht < 130 || ht > 220
+      ? "Height outside 130–220 cm — check entry; formula is unvalidated at the extremes." : "";
+  }
+  $("ibwHt").addEventListener("input", ibwCalc);
+  $("ibwSex").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-sex]");
+    if (!b) return;
+    sex = b.dataset.sex;
+    $("ibwSex").querySelectorAll("[data-sex]").forEach((x) => x.classList.toggle("on", x === b));
+    ibwCalc();
+  });
+  $("ibwCopy").addEventListener("click", () => {
+    const ht = $("ibwHt").value, pbw = $("ibwVal").textContent;
+    const cells = $("ibwOut").querySelectorAll("tbody td");
+    const txt = `Ht ${ht} cm (${sex === "m" ? "M" : "F"}), PBW ${pbw} kg. VT 4–8 mL/kg: ` +
+      vts.map((k, i) => `${k}→${cells[i].textContent}`).join(", ") + ` mL (6 mL/kg = ${cells[2].textContent} mL)`;
+    navigator.clipboard.writeText(txt).then(() => {
+      const b = $("ibwCopy");
+      b.textContent = "Copied"; b.classList.add("copied");
+      setTimeout(() => { b.textContent = "Copy"; b.classList.remove("copied"); }, 1200);
+    });
+  });
+})();
+</script>
+</body>
+</html>
