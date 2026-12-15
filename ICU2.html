@@ -1179,7 +1179,7 @@ const CONFIG = {
   TRIAGE_MODEL: "claude-opus-5-5",
   ASK_MODEL: "claude-opus-5-5",
   NOTE_MAX_TOKENS: 16000,
-  BUNDLE_MAX_TOKENS: 16000,
+  BUNDLE_MAX_TOKENS: 32000,  // reasoning tokens share this cap; billed only for tokens actually generated
   ASK_MAX_TOKENS: 16000,
   REVIEW_MAX_TOKENS: 16000,
   TRIAGE_PROMPT: "prompts/icu-triage-note.txt",
