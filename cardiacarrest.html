@@ -18,6 +18,18 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
 #home{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5vh;padding:4vw}
 #go{width:min(92vw,1000px);height:min(58vh,560px);border-radius:36px;border:0;background:var(--red);color:#fff;font-size:clamp(2.6rem,9vw,7.5rem);font-weight:900;line-height:1.05;box-shadow:0 0 0 10px #ff453a2e,0 24px 70px #ff453a40}
 #go:active{transform:scale(.98)}
+#btHome{width:min(92vw,1000px);border-radius:24px;border:3px solid var(--amb);background:transparent;color:var(--amb);font-size:clamp(1.3rem,3.6vw,2.2rem);font-weight:900;padding:18px}
+.bt-sec{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.bt-sec h2{color:var(--tx)}
+input[type=time]{font:inherit;font-size:clamp(1.8rem,4.5vw,2.6rem);font-weight:900;background:#0f0f10;color:var(--tx);border:2px solid #555;border-radius:12px;padding:6px 12px;color-scheme:dark;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button{background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-weight:800;font-size:1.05rem}
+.btrow{display:flex;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap}
+.btrow .nm{font-size:1.3rem;font-weight:800;min-width:10ch}
+.btrow .x{background:#3a1414;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-size:1.2rem;font-weight:900}
+.addb{margin-top:10px;background:transparent;border:2px dashed #666;color:var(--tx);border-radius:12px;padding:12px 18px;font-size:1.15rem;font-weight:800}
+.ago{color:var(--mut);font-weight:700;font-size:1.1rem}
+#btErr{color:#ff8a80;font-weight:800;font-size:1.2rem;min-height:1.3em}
 .homeopts{display:flex;align-items:center;gap:14px;color:var(--mut);font-size:1rem;flex-wrap:wrap;justify-content:center}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .seg button{background:transparent;border:0;color:var(--mut);padding:10px 16px;font-weight:700}
@@ -36,7 +48,7 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
 .chip{background:var(--card2);border-radius:10px;padding:6px 12px;font-size:clamp(1.05rem,1.8vw,1.35rem);font-weight:800;white-space:nowrap}
 .chip.r{background:var(--red);color:#fff}.chip.b{background:var(--blu);color:#000}.chip.g{background:var(--grn);color:#000}
 .chip.amb{background:var(--amb);color:#000}.chip.over{background:var(--red);color:#fff;animation:flash 1s steps(2) infinite}
-.ctrl{display:flex;flex-direction:column;gap:8px;justify-content:center}
+.ctrl{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:center}
 .ctrl button{border:1px solid var(--line);background:var(--card2);color:var(--tx);border-radius:12px;padding:10px 16px;font-weight:800;font-size:1.05rem}
 .ctrl button.on{background:var(--blu);color:#000}
 #endBtn{background:#3a1414;border-color:#6b2420}
@@ -110,8 +122,7 @@ details li{margin-bottom:6px}
   main{grid-template-columns:1fr}
   .bar{grid-template-columns:1fr 1fr}
   .stat{grid-column:1/-1}
-  .ctrl{grid-column:1/-1;flex-direction:row}
-  .ctrl button{flex:1}
+  .ctrl{grid-column:1/-1}
 }
 @media (max-width:520px){.rgrid{grid-template-columns:1fr}.rbtn{min-height:12vh}.bar{gap:8px;padding:8px}.chip{font-size:.98rem;padding:5px 9px}.ctrl button{padding:8px 12px}main{padding:10px}}
 #cycTile{cursor:pointer}
@@ -121,6 +132,7 @@ details li{margin-bottom:6px}
 
 <section id="home">
   <button id="go">CARDIAC<br>ARREST</button>
+  <button id="btHome">ARREST ALREADY ONGOING — BACK-TIME</button>
   <div class="homeopts">
     Shockable drug timing
     <div class="seg" id="modeSeg">
@@ -138,6 +150,7 @@ details li{margin-bottom:6px}
     <div class="ctrl">
       <button id="metroBtn">♩ Metronome</button>
       <button id="shareBtn">⇪ Share QR</button>
+      <button id="btRun">⏱ Back-time</button>
       <button id="endBtn">End</button>
     </div>
   </div>
@@ -284,6 +297,27 @@ details li{margin-bottom:6px}
   <div class="rgrid">
     <button class="rbtn rs" id="impYes">OPEN SHARED<small id="impSnap"></small></button>
     <button class="rbtn nsh" style="grid-column:1/-1" data-act="closeOv">KEEP MINE</button>
+  </div>
+</div>
+
+<div class="ov" id="btOv">
+  <h1>Back-time arrest</h1>
+  <p id="btNote"></p>
+  <div class="bt-sec">
+    <h2>Arrest started</h2>
+    <div class="btrow"><input type="time" id="btStart"><span class="ago" id="btStartAgo"></span></div>
+    <div class="chips">
+      <button data-ago="5">5 min ago</button><button data-ago="10">10 min ago</button><button data-ago="15">15 min ago</button>
+      <button data-ago="20">20 min ago</button><button data-ago="30">30 min ago</button><button data-ago="45">45 min ago</button>
+    </div>
+  </div>
+  <div class="bt-sec"><h2>Shocks given</h2><div id="bt-shock"></div><button class="addb" data-add="shock">+ Add shock</button></div>
+  <div class="bt-sec"><h2>Adrenaline 1 mg given</h2><div id="bt-adr"></div><button class="addb" data-add="adr">+ Add adrenaline</button></div>
+  <div class="bt-sec"><h2>Amiodarone / lidocaine given</h2><div id="bt-amio"></div><button class="addb" data-add="amio">+ Add amiodarone</button></div>
+  <div id="btErr"></div>
+  <div class="rowbtns">
+    <button style="background:var(--grn);color:#000" id="btApply"></button>
+    <button style="background:var(--card2);color:var(--tx)" data-act="closeOv">Cancel</button>
   </div>
 </div>
 
@@ -492,8 +526,20 @@ const QLOG = ['Shock', 'Adrenaline 1 mg', 'Amiodarone 300 mg', 'Amiodarone 150 m
 
 function save() { if (S) localStorage.setItem(KEY, JSON.stringify(S)); }
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
-function log(msg, ts = now()) { const e = { id: uid('l'), ts, msg }; S.log.push(e); return e.id; }
-function unlog(id) { S.log = S.log.filter(e => e.id !== id); }
+function normLog() {
+  S.log.sort((a, b) => a.ts - b.ts);
+  let n = 0;
+  S.log.forEach(e => {
+    if (!e.k && /^Shock \d+ delivered/.test(e.msg)) e.k = 'shock';
+    if (e.k === 'shock') e.msg = `Shock ${++n} delivered${e.bt ? ' (back-timed)' : ''}`;
+  });
+}
+function log(msg, ts = now(), f = {}) {
+  const e = { id: uid('l'), ts, msg };
+  if (f.k) e.k = f.k; if (f.bt) e.bt = 1;
+  S.log.push(e); normLog(); return e.id;
+}
+function unlog(id) { S.log = S.log.filter(e => e.id !== id); normLog(); }
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => e.style.display = 'none', 2200); }
 
 function initAudio() {
@@ -521,12 +567,17 @@ function setMode(m) {
 
 function task(t, s = '', kind = '', doc = '') { return { id: uid('t'), t, s, kind, doc, done: false }; }
 
-function start() {
+function start(opts = {}) {
   initAudio();
   S = {
-    startTs: now(), mode, phase: 'initial', rhythm: null, cycleNo: 0, cycleStart: null, cycleShock: 0,
+    startTs: opts.startTs || now(), backtimed: !!opts.startTs, mode, phase: 'initial', rhythm: null, cycleNo: 0, cycleStart: null, cycleShock: 0,
     shocks: 0, adr: [], amio: [], log: [], once: {},
-    tasks: [
+    tasks: opts.startTs ? [
+      task('Handover from team', 'Downtime · rhythms · shocks · drugs · airway · access'),
+      task('CPR ongoing — check quality', '100–120/min · 5–6 cm · full recoil · swap compressor'),
+      task('Pads on · monitor attached'),
+      task('Oxygen & airway', '30 : 2 via BVM, or 10 breaths/min with advanced airway')
+    ] : [
       task('Confirm arrest', 'Unresponsive · not breathing normally · no pulse (≤10 s)'),
       task('Call for help — code team + defibrillator'),
       task('Start CPR 30 : 2', 'Hard & fast · 100–120/min · 5–6 cm · full recoil'),
@@ -595,7 +646,7 @@ function toggle(list, id) {
     if (t.kind === 'adr') S.adr.push(ts);
     if (t.kind === 'amio') S.amio.push(ts);
     if (t.flag) S.once[t.flag] = true;
-    if (t.doc) t.logId = log(t.doc, ts);
+    if (t.doc) t.logId = log(t.doc, ts, { k: t.kind === 'shock' ? 'shock' : '' });
   } else {
     if (t.kind === 'shock') S.shocks = Math.max(0, S.shocks - 1);
     if (t.kind === 'adr') S.adr = S.adr.filter(x => x !== t.ts);
@@ -611,7 +662,7 @@ function quickLog(label) {
   if (label === 'Shock') S.shocks++;
   if (label.startsWith('Adrenaline')) S.adr.push(ts);
   if (label.startsWith('Amiodarone') || label === 'Lidocaine') S.amio.push(ts);
-  log(label === 'Shock' ? `Shock ${S.shocks} delivered` : label, ts);
+  log(label, ts, { k: label === 'Shock' ? 'shock' : '' });
   save(); render(); toast('Logged: ' + label);
 }
 
@@ -627,8 +678,8 @@ function render() {
   const pc = $('phaseCard');
   pc.className = 'card phase ' + ({ initial: 'init', rosc: 'rosc' }[S.phase] || (shockable(S.rhythm) ? 'shk' : 'nsh'));
   if (S.phase === 'initial') {
-    $('phaseTitle').textContent = 'START — BLS';
-    $('phaseSub').textContent = 'Check the rhythm as soon as pads are on';
+    $('phaseTitle').textContent = S.backtimed ? 'TAKING OVER — ARREST ONGOING' : 'START — BLS';
+    $('phaseSub').textContent = S.backtimed ? `Arrest started ${hhmm(S.startTs)} · go to rhythm check` : 'Check the rhythm as soon as pads are on';
   } else if (S.phase === 'rosc') {
     $('phaseTitle').textContent = 'ROSC — post-arrest care';
     $('phaseSub').textContent = `ROSC at ${hhmm(S.roscTs)} · watch for re-arrest`;
@@ -773,11 +824,11 @@ function pack() {
   const li = new Map(S.log.map((e, i) => [e.id, i])), ix = id => li.has(id) ? li.get(id) : -1;
   let prev = 0;
   return {
-    v: 2, b: base / 1000, st: r(S.startTs), sn: r(now()), m: S.mode, p: S.phase, pp: S.prevPhase || null, r: S.rhythm,
+    v: 3, b: base / 1000, bk: S.backtimed ? 1 : 0, st: r(S.startTs), sn: r(now()), m: S.mode, p: S.phase, pp: S.prevPhase || null, r: S.rhythm,
     cn: S.cycleNo, cs: r(S.cycleStart), csh: S.cycleShock, sh: S.shocks, a: S.adr.map(r), am: S.amio.map(r),
     ro: r(S.roscTs), en: r(S.endTs), oc: S.outcome || null, el: ix(S.endLogId), on: S.once || {},
     w: [S.prepWarned ? 1 : 0, S.dueWarned ? 1 : 0],
-    l: S.log.map(e => { const t = r(e.ts), d = t - prev; prev = t; return [d, e.msg]; }),
+    l: S.log.map(e => { const t = r(e.ts), d = t - prev, f = (e.k === 'shock' ? 1 : 0) | (e.bt ? 2 : 0); prev = t; return f ? [d, e.msg, f] : [d, e.msg]; }),
     t: S.tasks.map(t => [t.t, t.s || '', t.kind || '', t.doc || '', t.done ? 1 : 0, r(t.ts), ix(t.logId), t.flag || '']),
     og: S.ongoing.filter(t => t.done).map(t => t.id), ca: S.causes.filter(t => t.done).map(t => t.id)
   };
@@ -785,10 +836,10 @@ function pack() {
 function unpack(P) {
   const base = P.b * 1000, a = x => x == null ? undefined : base + x * 1000;
   let acc = 0;
-  const log = P.l.map(([d, msg]) => { acc += d; return { id: uid('l'), ts: a(acc), msg }; });
+  const log = P.l.map(([d, msg, f = 0]) => { acc += d; const e = { id: uid('l'), ts: a(acc), msg }; if (f & 1) e.k = 'shock'; if (f & 2) e.bt = 1; return e; });
   const lid = i => i >= 0 && log[i] ? log[i].id : undefined;
   const s = {
-    startTs: a(P.st), mode: P.m, phase: P.p, prevPhase: P.pp || undefined, rhythm: P.r, cycleNo: P.cn, cycleStart: a(P.cs),
+    startTs: a(P.st), backtimed: !!P.bk, mode: P.m, phase: P.p, prevPhase: P.pp || undefined, rhythm: P.r, cycleNo: P.cn, cycleStart: a(P.cs),
     cycleShock: P.csh, shocks: P.sh, adr: P.a.map(a), amio: P.am.map(a), roscTs: a(P.ro), endTs: a(P.en),
     outcome: P.oc || undefined, endLogId: lid(P.el), once: P.on || {}, prepWarned: !!P.w[0], dueWarned: !!P.w[1], lastNag: 0,
     log,
@@ -800,6 +851,63 @@ function unpack(P) {
     causes: CAUSES.map(([t, s2], i) => ({ id: 'c' + i, t, s: s2, kind: '', done: P.ca.includes('c' + i) }))
   };
   return { s, snapTs: a(P.sn) };
+}
+
+let btRunning = false, btRows = { shock: [], adr: [], amio: [] };
+function hmToTs(v) {
+  if (!/^\d{1,2}:\d{2}$/.test(v || '')) return null;
+  const [h, m] = v.split(':').map(Number), d = new Date();
+  d.setHours(h, m, 0, 0);
+  let ts = d.getTime();
+  if (ts > now() + 60000) ts -= 86400000;
+  return Math.min(ts, now());
+}
+function btLabel(k, i) {
+  if (k === 'shock') return 'Shock';
+  if (k === 'adr') return 'Adrenaline';
+  const n = (btRunning ? S.amio.length : 0) + i;
+  return n === 0 ? 'Amio 300 mg' : n === 1 ? 'Amio 150 mg' : 'Amio / lido';
+}
+function renderBt() {
+  for (const k of ['shock', 'adr', 'amio'])
+    $('bt-' + k).innerHTML = btRows[k].map((v, i) => `<div class="btrow"><span class="nm">${btLabel(k, i)}</span><input type="time" data-kind="${k}" data-i="${i}" value="${v}"><button class="x" data-del="${k}" data-i="${i}">✕</button></div>`).join('');
+  const st = hmToTs($('btStart').value);
+  $('btStartAgo').textContent = st ? `${Math.floor((now() - st) / 60000)} min ago` : '';
+}
+function openBacktime(running) {
+  btRunning = running; btRows = { shock: [], adr: [], amio: [] };
+  $('btStart').value = hhmm(running ? S.startTs : now() - 600000);
+  $('btNote').textContent = running
+    ? `Add events from before the timer started. Already recorded: shocks ×${S.shocks}, adrenaline ×${S.adr.length}, amiodarone/lidocaine ×${S.amio.length}.`
+    : 'Enter what happened before you arrived, as clock times (HH:MM). Then go straight to rhythm check.';
+  $('btApply').textContent = running ? 'SAVE' : 'START — ONGOING ARREST';
+  $('btErr').textContent = '';
+  renderBt(); openOv('btOv');
+}
+function applyBacktime() {
+  const err = m => { $('btErr').textContent = m; };
+  const st = hmToTs($('btStart').value);
+  if (!st) return err('Enter the arrest start time.');
+  const ev = {};
+  for (const k of ['shock', 'adr', 'amio']) {
+    ev[k] = btRows[k].map(hmToTs);
+    if (ev[k].some(x => x == null)) return err('Fill in or remove the empty times.');
+    if (ev[k].some(x => x < st)) return err('An event is before the arrest start — set the start earlier.');
+    ev[k].sort((a, b) => a - b);
+  }
+  if (btRunning && S.log.length && S.log[0].ts < st) return err(`Start must be at or before the first recorded event (${hhmm(S.log[0].ts)}).`);
+  if (btRunning) S.startTs = st; else start({ startTs: st });
+  ev.shock.forEach(ts => { S.shocks++; log('Shock', ts, { k: 'shock', bt: 1 }); });
+  ev.adr.forEach(ts => { S.adr.push(ts); log('Adrenaline 1 mg IV/IO (back-timed)', ts, { bt: 1 }); });
+  ev.amio.forEach(ts => {
+    const n = S.amio.length; S.amio.push(ts);
+    log(`${n === 0 ? 'Amiodarone 300 mg' : n === 1 ? 'Amiodarone 150 mg' : 'Amiodarone / lidocaine'} IV/IO (back-timed)`, ts, { bt: 1 });
+  });
+  S.adr.sort((a, b) => a - b); S.amio.sort((a, b) => a - b);
+  if (S.phase === 'cycle' && !S.tasks.some(t => t.done)) S.tasks = buildCycle(S.rhythm);
+  closeOv(); save(); render();
+  const n = ev.shock.length + ev.adr.length + ev.amio.length;
+  toast(`Arrest start ${hhmm(st)}${n ? ` · ${n} earlier event${n > 1 ? 's' : ''} added` : ''}`);
 }
 
 let shareLink = '', pendingShare = null;
@@ -858,6 +966,21 @@ $('shareBtn').addEventListener('click', openShare);
 $('shareBtn2').addEventListener('click', openShare);
 $('copyLinkBtn').addEventListener('click', () => copyText(shareLink, 'Link'));
 $('impYes').addEventListener('click', () => adopt(pendingShare));
+$('btHome').addEventListener('click', () => { initAudio(); openBacktime(false); });
+$('btRun').addEventListener('click', () => openBacktime(true));
+$('btApply').addEventListener('click', applyBacktime);
+$('btOv').addEventListener('input', e => {
+  const k = e.target.dataset.kind;
+  if (k) btRows[k][+e.target.dataset.i] = e.target.value;
+  else if (e.target.id === 'btStart') renderBt();
+  $('btErr').textContent = '';
+});
+$('btOv').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.ago) { $('btStart').value = hhmm(now() - b.dataset.ago * 60000); renderBt(); }
+  if (b.dataset.add) { const r = btRows[b.dataset.add]; r.push(r[r.length - 1] || $('btStart').value); renderBt(); }
+  if (b.dataset.del) { btRows[b.dataset.del].splice(+b.dataset.i, 1); renderBt(); }
+});
 $('newBtn').addEventListener('click', () => {
   localStorage.removeItem(KEY); S = null;
   $('sum').style.display = 'none'; $('run').style.display = 'none'; $('home').style.display = 'flex';
