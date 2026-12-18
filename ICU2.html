@@ -501,6 +501,17 @@
   }
   button.ip-name .ip-ok { flex: none; font-size: 11px; font-weight: 700; color: var(--accent-strong); line-height: 1; }
   button.ip-name .ip-err { flex: none; font-size: 11px; font-weight: 700; color: var(--danger); line-height: 1; }
+  button.ip-name .ip-q {
+    flex: none; font-size: 9.5px; font-weight: 700; line-height: 1; padding: 2px 4px; border-radius: 4px;
+    color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
+  }
+  .queued-box {
+    margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-size: 12px;
+    border: 1px dashed color-mix(in srgb, var(--warn) 55%, transparent);
+    background: color-mix(in srgb, var(--warn) 7%, transparent);
+  }
+  .queued-box .queued-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--warn); font-weight: 650; }
+  .queued-box .queued-item { margin-top: 6px; white-space: pre-wrap; word-break: break-word; max-height: 120px; overflow: auto; color: var(--muted); }
 
   /* Batch Update mode */
   .ghost-btn.on { color: var(--accent-strong); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
@@ -1016,7 +1027,7 @@
         <span class="status" id="inStatus"></span>
       </div>
       <div class="error" id="inError" style="margin:10px 0 0"></div>
-      <div class="out-foot">Sorted by location. Switch each patient between <b>Rounding view</b> (print layout) and <b>Clinical Picture</b> (A–L template, Impression &amp; Detailed System Plans). Use <b>⚡ Batch Update</b> to update multiple beds at once in 1 GitHub commit, or fire off per-patient updates in the background (spinner shows active beds). Amber dot = awaiting VS Code AI review; teal dot = reviewed. Press <b>↻ Refresh</b> after VS Code AI pushes to Git.</div>
+      <div class="out-foot">Sorted by location. Switch each patient between <b>Rounding view</b> (print layout) and <b>Clinical Picture</b> (A–L template, Impression &amp; Detailed System Plans). Use <b>⚡ Batch Update</b> to update multiple beds at once in 1 GitHub commit, or fire off per-patient updates in the background (spinner shows active beds). Amber dot = awaiting VS Code AI review; teal dot = reviewed; <b>Q</b> = text queued for Claude in VS Code. Press <b>↻ Refresh</b> after VS Code AI pushes to Git.</div>
     </div>
 
     <div class="ip-grid" id="inGrid">
@@ -1033,12 +1044,13 @@
       <div class="card batch-bar">
         <div class="gen-row">
           <button class="generate" id="batchRunBtn" type="button" disabled>Update all filled (0)</button>
+          <button class="ghost-btn" id="batchQueueBtn" type="button" disabled title="Save the pasted text for Claude in VS Code to merge (no API call)">Queue for Claude (0)</button>
           <button class="ghost-btn" id="batchClearBtn" type="button">Clear all</button>
           <button class="ghost-btn" id="batchBackBtn" type="button">← Back to list</button>
           <span class="status" id="batchStatus"></span>
         </div>
         <div class="error" id="batchError" style="margin:10px 0 0"></div>
-        <div class="out-foot">Paste latest vitals, labs, imaging, ward round notes, or screenshots into any beds below. Filled patients run concurrently (up to 4 at a time) and save in <b>one GitHub commit</b>. Smart-merges A–L Clinical Picture, Summarised history, Objective (B–I), and Impression — leaves Plans / Job list untouched. Honors the <b>All / ICU / HD</b> filter above.</div>
+        <div class="out-foot">Paste latest vitals, labs, imaging, ward round notes, or screenshots into any beds below. Filled patients run concurrently (up to 4 at a time) and save in <b>one GitHub commit</b>. Smart-merges A–L Clinical Picture, Summarised history, Objective (B–I), and Impression — leaves Plans / Job list untouched. Honors the <b>All / ICU / HD</b> filter above. <b>Queue for Claude</b> saves the text only (no API call); then ask Claude in VS Code to "process my ICU2 queue".</div>
       </div>
       <div class="batch-grid" id="batchGrid"></div>
       <div class="empty-note" id="batchEmpty" style="display:none">No patients in this filter to update.</div>
@@ -2703,6 +2715,12 @@ function updateSidebarIndicator(btn, p) {
       er.title = "Update failed";
       host.appendChild(er);
     }
+    const nq = queuedOf(p).length;
+    if (nq) {
+      const q = make("span", "ip-q", "Q");
+      q.title = nq + " update" + (nq === 1 ? "" : "s") + " queued for Claude";
+      host.appendChild(q);
+    }
     const dot = make("span", "ip-dot" + (pending ? "" : " reviewed"));
     host.appendChild(dot);
   }
@@ -2785,6 +2803,12 @@ function applyPatientUpdate(rec, res) {
   rec.updates = [...(Array.isArray(rec.updates) ? rec.updates : []), res.logEntry];
   rec.updatedAt = res.nowIso;
 }
+
+// Queue for Claude in VS Code: store the pasted text on the record (no API call).
+// The icu2-review skill merges it with the same prompts as Update, then clears it.
+function queuedOf(p) { return Array.isArray(p && p.queuedUpdates) ? p.queuedUpdates : []; }
+function addQueued(rec, entry) { rec.queuedUpdates = [...queuedOf(rec), entry]; }
+function clearQueued(rec) { delete rec.queuedUpdates; }
 
 function renderInpatients(list) {
   const names = $("inBody");
@@ -3002,11 +3026,15 @@ function inPanel(id) {
   box.placeholder = "e.g. Weaned Norad to 0.01, extubated to HFNC 50/0.4, CRP 180 > 110, ward round note… (or paste screenshots)";
   const row = make("div", "gen-row");
   const runBtn = make("button", "generate", "Update");
+  const queueBtn = make("button", "ghost-btn", "Queue for Claude");
+  queueBtn.title = "Save this text for Claude in VS Code to merge with your Update prompts (no API call)";
   const st = make("span", "status");
   row.appendChild(runBtn);
+  row.appendChild(queueBtn);
   row.appendChild(st);
   const err = make("div", "err");
-  [lbl, hint, box, row, err].forEach(el => updCard.appendChild(el));
+  const queuedBox = make("div", "queued-box");
+  [lbl, hint, box, row, err, queuedBox].forEach(el => updCard.appendChild(el));
   enableShots(box);
   toolsPane.appendChild(updCard);
 
@@ -3066,6 +3094,65 @@ function inPanel(id) {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runBtn.click(); }
   });
 
+  const renderQueued = () => {
+    const q = queuedOf(pt());
+    queuedBox.innerHTML = "";
+    queuedBox.style.display = q.length ? "" : "none";
+    if (!q.length) return;
+    const head = make("div", "queued-head");
+    head.appendChild(make("span", "", "Queued for Claude (" + q.length + ") · ask VS Code to process"));
+    const undo = make("button", "ghost-btn", "Unqueue");
+    undo.addEventListener("click", async () => {
+      if (!confirm("Remove the queued text for this patient?")) return;
+      undo.disabled = true;
+      try {
+        await mutateRemote(d => {
+          const rec = d[listKey].find(x => x.id === id);
+          if (rec) clearQueued(rec);
+          return d;
+        }, "Unqueue ICU2 update: " + (pt().location || id));
+        renderQueued();
+        renderList("inpatients");
+      } catch (e) {
+        undo.disabled = false;
+        showUpdErr("Unqueue failed: " + (e.message || e));
+      }
+    });
+    head.appendChild(undo);
+    queuedBox.appendChild(head);
+    for (const u of q) queuedBox.appendChild(make("div", "queued-item", fmtDate(u.at) + "\n" + u.text));
+  };
+
+  queueBtn.addEventListener("click", async () => {
+    err.style.display = "none"; err.textContent = "";
+    const text = box.value.trim();
+    if (shotsOf(box).length) return showUpdErr("Screenshots can't be queued. Paste the text instead, or use Update.");
+    if (!text) return showUpdErr("Paste the new notes first.");
+    if (!ghCfg().token) { $("settingsBox").open = true; return showUpdErr("Set your GitHub token in Settings first."); }
+    const entry = { at: new Date().toISOString(), text };
+    queueBtn.disabled = true;
+    st.textContent = "Queuing…";
+    try {
+      await mutateRemote(d => {
+        const rec = d[listKey].find(x => x.id === id);
+        if (!rec) throw new Error("Patient not found on GitHub — press ↻ Refresh.");
+        addQueued(rec, entry);
+        return d;
+      }, "Queue ICU2 update for Claude: " + (pt().location || id));
+      box.value = "";
+      renderQueued();
+      renderList("inpatients");
+      st.textContent = "Queued ✓ " + timeNow();
+      st.classList.add("ok");
+      setTimeout(() => { st.textContent = ""; st.classList.remove("ok"); }, 4000);
+    } catch (e) {
+      st.textContent = "";
+      showUpdErr("Queue failed: " + (e.message || e));
+    } finally {
+      queueBtn.disabled = false;
+    }
+  });
+
   const askCard = make("div", "card tool-card");
   askCard.appendChild(askPanel(pt, listKey).el);
   toolsPane.appendChild(askCard);
@@ -3074,7 +3161,9 @@ function inPanel(id) {
   delBtn.addEventListener("click", () => deletePatient(pt(), listKey, delBtn));
   toolsPane.appendChild(delBtn);
 
-  c = { notePane, toolsPane, sync };
+  const syncAll = () => { sync(); renderQueued(); };
+  renderQueued();
+  c = { notePane, toolsPane, sync: syncAll };
   inPanels.set(id, c);
   return c;
 }
@@ -3159,7 +3248,46 @@ function updateBatchCount() {
   const n = visibleBatchEntries().length;
   $("batchRunBtn").textContent = "Update all filled (" + n + ")";
   $("batchRunBtn").disabled = n === 0;
+  $("batchQueueBtn").textContent = "Queue for Claude (" + n + ")";
+  $("batchQueueBtn").disabled = n === 0;
 }
+
+$("batchQueueBtn").addEventListener("click", async () => {
+  if (batchController) return;
+  clearBatchError();
+  if (!ghCfg().token) { $("settingsBox").open = true; return showBatchError("Set your GitHub token in Settings first."); }
+  const entries = visibleBatchEntries();
+  if (!entries.length) return showBatchError("Paste updates into at least one patient first.");
+  const withShots = entries.filter(e => shotsOf(e.c.box).length);
+  if (withShots.length) return showBatchError("Screenshots can't be queued (" + withShots.map(e => e.p.location || e.id).join(", ") + "). Paste the text instead, or use Update.");
+  const at = new Date().toISOString();
+  const byId = new Map(entries.map(e => [e.id, { at, text: e.c.box.value.trim() }]));
+  const btn = $("batchQueueBtn");
+  btn.disabled = true;
+  setBatchStatus("Queuing " + entries.length + " patient" + (entries.length === 1 ? "" : "s") + "…");
+  try {
+    await mutateRemote(d => {
+      for (const rec of d.inpatients) { const e = byId.get(rec.id); if (e) addQueued(rec, e); }
+      return d;
+    }, "Queue ICU2 updates for Claude (" + entries.length + "): " + entries.map(e => e.p.location || e.id).join(", "));
+    for (const e of entries) {
+      e.c.box.value = "";
+      e.c.card.classList.remove("filled", "is-err");
+      e.c.card.classList.add("is-done");
+      e.c.badge.className = "batch-badge done";
+      e.c.badge.textContent = "Queued ✓";
+      const panel = inPanels.get(e.id);
+      if (panel) panel.sync();
+    }
+    renderList("inpatients");
+    setBatchStatus("Queued " + entries.length + " ✓ (" + timeNow() + "). Ask Claude in VS Code to process your ICU2 queue.", true);
+  } catch (e) {
+    setBatchStatus("");
+    showBatchError("Queue failed: " + (e.message || e));
+  } finally {
+    updateBatchCount();
+  }
+});
 
 function renderBatch(list) {
   const grid = $("batchGrid");
