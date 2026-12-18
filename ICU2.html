@@ -935,6 +935,7 @@
       <div class="gen-row">
         <button class="generate" id="saveBtn" type="button">Save to Inpatient List</button>
         <button class="generate secondary" id="triageBtn" type="button">Generate Triage Note</button>
+        <button class="ghost-btn" id="queueNewBtn" type="button" title="Add the patient now with your pasted text; Claude in VS Code fills the sections later (no API call)">Queue for Claude</button>
         <span class="status" id="genStatus"></span>
       </div>
       <div class="kbd-hint" style="margin-top:8px"><b>Save to Inpatient List</b> structures your notes &amp; screenshots into the <b>A–L Clinical Picture</b> + <b>Impression</b> in Git, alongside the compact rounding summary, B–I objective and urgent-first plans for immediate viewing/printing. <b>Generate Triage Note</b> also writes a full triage note and saves to the Triaged Patient List. Press <span class="kbd">Ctrl/⌘ + Enter</span> to save to the Inpatient List.</div>
@@ -1617,6 +1618,49 @@ function upsertByName(list, record) {
  * ============================================================== */
 $("saveBtn").addEventListener("click", () => runGenerate("save"));
 $("triageBtn").addEventListener("click", () => runGenerate("triage"));
+
+// Queue for Claude: save the new inpatient with its raw text and empty sections (no API call).
+// The icu2-review skill writes A–L, Impression, Summary, Objective and Plans, then clears queuedCreate.
+$("queueNewBtn").addEventListener("click", async () => {
+  if (genController) return;
+  clearError();
+  const location = $("ptLocation").value.trim();
+  const name = $("ptName").value.trim();
+  const past = $("pastMedical").value.trim();
+  const clinical = $("clinical").value.trim();
+  if (!name && !location) return showError("Add a location or name (bed/initials) so the patient can be identified in the list.");
+  if (shotsOf($("pastMedical")).length || shotsOf($("clinical")).length) return showError("Screenshots can't be queued. Paste the text instead, or use Save to Inpatient List.");
+  if (!past && !clinical) return showError("Add some past medical details or clinical data.");
+  if (!ghCfg().token) { $("settingsBox").open = true; return showError("Set your GitHub token in Settings first."); }
+  const nowIso = new Date().toISOString();
+  const record = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    created: nowIso, updatedAt: nowIso, reviewedAt: null,
+    location, name, pastMedical: past, clinical, updates: [],
+    clinicalPicture: "", impression: "", systemPlans: "", summary: "", objective: "", triageNote: "", jobs: "",
+    queuedCreate: nowIso
+  };
+  const btn = $("queueNewBtn");
+  btn.disabled = true;
+  setGenStatus("Queuing new patient…");
+  try {
+    await mutateRemote(d => {
+      d.inpatients = upsertByName(d.inpatients, record);
+      return d;
+    }, "Queue new ICU2 inpatient for Claude: " + (location || name));
+    renderTables();
+    $("ptLocation").value = "";
+    $("ptName").value = "";
+    $("pastMedical").value = "";
+    $("clinical").value = "";
+    setGenStatus("Queued ✓ — ask Claude in VS Code to process your ICU2 queue", true);
+  } catch (e) {
+    setGenStatus("");
+    showError("Queue failed: " + (e.message || e));
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 // Both medical boxes use shots.js thumbnails (sent directly on Save/Triage).
 enableShots($("pastMedical"));
@@ -2716,9 +2760,9 @@ function updateSidebarIndicator(btn, p) {
       host.appendChild(er);
     }
     const nq = queuedOf(p).length;
-    if (nq) {
+    if (nq || p.queuedCreate) {
       const q = make("span", "ip-q", "Q");
-      q.title = nq + " update" + (nq === 1 ? "" : "s") + " queued for Claude";
+      q.title = p.queuedCreate ? "New patient queued for Claude" : nq + " update" + (nq === 1 ? "" : "s") + " queued for Claude";
       host.appendChild(q);
     }
     const dot = make("span", "ip-dot" + (pending ? "" : " reviewed"));
@@ -3097,7 +3141,12 @@ function inPanel(id) {
   const renderQueued = () => {
     const q = queuedOf(pt());
     queuedBox.innerHTML = "";
-    queuedBox.style.display = q.length ? "" : "none";
+    queuedBox.style.display = q.length || pt().queuedCreate ? "" : "none";
+    if (pt().queuedCreate) {
+      const h = make("div", "queued-head");
+      h.appendChild(make("span", "", "New patient queued for Claude · ask VS Code to process"));
+      queuedBox.appendChild(h);
+    }
     if (!q.length) return;
     const head = make("div", "queued-head");
     head.appendChild(make("span", "", "Queued for Claude (" + q.length + ") · ask VS Code to process"));
