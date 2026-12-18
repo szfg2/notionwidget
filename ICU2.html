@@ -1211,7 +1211,7 @@ const CONSISTENCY_RULES =
   "- CLINICAL_PICTURE is the single source of truth. Write it first, then derive every later section from the CLINICAL_PICTURE you have just written.\n" +
   "- The current state must be identical in every section that mentions it: airway and O2 device or ventilator mode/settings, vasopressors and doses, GCS, sedation, feeding, RRT, lines, antimicrobials with dates and day counts, current medications and doses (as in the CLINICAL_PICTURE Medications section), and the latest vitals, ABG and labs.\n" +
   "- Never show a treatment, device or line as ongoing in one section and stopped or removed in another. If it has stopped, remove it from the current-state lines everywhere.\n" +
-  "- OBJECTIVE F: use the latest completed 24h intake/output. If only a part-day total exists, label its time window.\n" +
+  "- OBJECTIVE F: use the most recent intake/output: today's running total since 06:00 when one is given, otherwise the last 24h (06:00 to 06:00). Always label its time window.\n" +
   "- OBJECTIVE G: if the patient is tube-fed, state it with the rate (e.g. \"NBM, NG feeds 20 ml/h\"), never \"NBM\" alone.\n" +
   "- Before answering, silently compare OBJECTIVE, SUMMARY and IMPRESSION line by line against CLINICAL_PICTURE and correct any mismatch.\n";
 
