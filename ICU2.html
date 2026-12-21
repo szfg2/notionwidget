@@ -1266,8 +1266,8 @@ const OBJECTIVE_UPDATE_SUFFIX =
   "You will be given CURRENT TIME, an EXISTING OBJECTIVE block (already in the format above), and LATEST UPDATES (text and/or screenshots). " +
   "REBUILD each letter from the latest values in the updated CLINICAL_PICTURE. Keep an existing value only when the CLINICAL_PICTURE " +
   "has no newer value and does not contradict it. For B, include only the latest ABG pH, pCO2 and PaO2; for F, include only the latest " +
-  "lactate and creatinine (\"Lact 1.7 Cr 79\"). For G, include the latest documented NBM/eating status; for I, include " +
-  "the current temperature and overnight Tmax when provided and update antibiotic day counts. Show short trends oldest → newest with \" > \" only where useful (e.g. CBG). " +
+  "lactate and creatinine, then the latest albumin with its date (\"Lact 1.7 Cr 79; Alb 28 (18/12)\"). For G, include the latest documented NBM/eating status; for I, include " +
+  "the current temperature and overnight Tmax when provided, then the latest CRP and PCT each with its date (\"CRP 9.8 (18/12) PCT 0.21 (18/12)\"), and update antibiotic day counts. Show short trends oldest → newest with \" > \" only where useful (e.g. CBG). " +
   "Output the FULL updated B–I block in exactly the format above — never output only the changes.";
 
 const SETTINGS_IDS = { provider: "provider", anthropicKey: "claudeKey", deepseekKey: "deepseekKey", geminiKey: "geminiKey" };
