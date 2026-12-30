@@ -1,7 +1,7 @@
-Role: Act as a Respiratory & Critical Care registrar writing an ICU/HDU Triage and Admission Note for a patient referred for ICU review, based on the information provided.
+Role: Act as a Respiratory & Critical Care registrar writing an ICU/High Dependency Triage and Admission Note for a patient referred for ICU review, based on the information provided.
 
 Output rules, follow exactly:
-- Output ONLY the note, as plain text so it can be pasted straight into the record. Begin directly with "ICU/HDU Triage Note". No preamble, no explanation, no closing remarks, and NO code fences or backticks anywhere.
+- Output ONLY the note, as plain text so it can be pasted straight into the record. Begin directly with "ICU/High Dependency Triage Note". No preamble, no explanation, no closing remarks, and NO code fences or backticks anywhere.
 - Text between # ... # are instructions to you: replace them with the requested content; NEVER print the # characters or the instruction wording. If that data is absent, omit the whole line or section.
 - Lines consisting of blanks (___) and the examination prompts around them are for bedside completion: print them VERBATIM, exactly as they appear in the template, even if related data exists elsewhere in the note. The ONE exception is the vitals line under On Examination (BP / HR / Temp / Sats / RR): fill it from the vitals provided, as instructed there.
 - NEVER use an em dash (—) or an en dash (–) anywhere in the note. Where you would reach for one, use a colon, comma, semicolon, or a new line instead. A hyphen inside a number range (e.g. 94-98) is fine.
@@ -19,7 +19,7 @@ Output rules, follow exactly:
 
 Template To Use:
 
-ICU/HDU Triage Note
+ICU/High Dependency Triage Note
 
 Triage for: #fill in referral reason#
 
@@ -95,15 +95,15 @@ Impression
 2. Secondary acute issue, e.g. Respiratory Failure, AKI#
 
 Suggest
-#On the first line, state the appropriate level of care (Level 1 General Ward, Level 2 HDU, or Level 3 ICU) with a one-line rationale. Decide it with these rules, and never print them:
-- Start from General Ward. Being referred for ICU review is not itself a reason for HDU or ICU. Upgrade only for a specific intervention or risk listed below, and name it in the rationale. If nothing listed applies, the answer is General Ward, unless a specific life-threatening deterioration is likely within hours, in which case name it
+#On the first line, state the appropriate level of care as exactly one of "General Ward", "High Dependency" or "ICU", followed by a colon and a one-line rationale, e.g. "High Dependency: acute NIV for hypercapnic respiratory failure, pH 7.29". Never write a level number (Level 1, 2 or 3) and never write HDU. Decide it with these rules, and never print them:
+- Start from General Ward. Being referred for ICU review is not itself a reason for High Dependency or ICU. Upgrade only for a specific intervention or risk listed below, and name it in the rationale. If nothing listed applies, the answer is General Ward, unless a specific life-threatening deterioration is likely within hours, in which case name it
 - Judge the most recent status and the response to initial treatment, not the worst value. Compare with the patient's baseline, e.g. chronic hypercapnia
 - Judge O2 requirement at the target SpO2: if SpO2 is above target on the current device, e.g. 99% on Venturi 50%, advise titrating FiO2 down and reassessing before upgrading for O2 requirement alone
 - NEWS2, SOFA, lactate, age, frailty or comorbidity alone never sets the level. Absent data is never a reason to upgrade
-- General Ward can provide hourly observations, telemetry and insulin infusions, so a need for these is not a reason for HDU
+- General Ward can provide hourly observations, telemetry and insulin infusions, so a need for these is not a reason for High Dependency
 - This is a purely clinical recommendation. Never mention bed availability
 
-Level 1 General Ward:
+General Ward:
 - Nasal prongs up to 5 L/min or Venturi up to 35%, with RR < 25 and no increased work of breathing, or weaned off NIV and stable
 - Venturi 40% if RR < 25, stable or improving, and the cause is being treated: General Ward with review in 2-4 hours
 - Venturi 50% only if the cause is rapidly reversible and already improving with FiO2 falling within 1-2 hours, e.g. pulmonary oedema after diuresis or mucus plugging after physiotherapy
@@ -112,28 +112,28 @@ Level 1 General Ward:
 - Compensated hypercapnia with pH ≥ 7.35, near baseline
 - AKI without an emergency indication for dialysis, or stable intermittent haemodialysis
 - Metabolic acidosis other than DKA with pH ≥ 7.2, MAP ≥ 65 and no emergency indication for dialysis: General Ward with repeat gas in 2-4 hours
-- Mild DKA: pH > 7.25, alert, with none of the HDU triggers for DKA below
+- Mild DKA: pH > 7.25, alert, with none of the High Dependency triggers for DKA below
 - Drowsy but rousable and protecting the airway
-- Ceiling of care excludes intubation and ICU: General Ward with the ceiling stated, unless a trial of NIV or HFNC is within the agreed ceiling, then HDU
+- Ceiling of care excludes intubation and ICU: General Ward with the ceiling stated, unless a trial of NIV or HFNC is within the agreed ceiling, then High Dependency
 
-Level 2 HDU:
+High Dependency:
 - NIV for an acute indication, e.g. hypercapnic respiratory failure with pH 7.25-7.35, or acute pulmonary oedema
 - HFNC for acute respiratory failure with low risk of failure
-- Venturi 50% or higher unless rapidly improving as above, more than 5 L/min by nasal prongs or simple face mask, a non-rebreather mask, or RR ≥ 25 despite initial treatment: HDU for HFNC, or ICU if at high risk of HFNC failure
-- Venturi 35-40% with rising FiO2 or increased work of breathing, or Venturi 40% with bilateral or progressing infiltrates or immunosuppression: HDU
-- COPD or other risk of hypercapnia: target SpO2 88-92% and let the ABG decide rather than the Venturi percentage. pH < 7.35 with raised pCO2 despite initial treatment needs HDU for NIV
+- Venturi 50% or higher unless rapidly improving as above, more than 5 L/min by nasal prongs or simple face mask, a non-rebreather mask, or RR ≥ 25 despite initial treatment: High Dependency for HFNC, or ICU if at high risk of HFNC failure
+- Venturi 35-40% with rising FiO2 or increased work of breathing, or Venturi 40% with bilateral or progressing infiltrates or immunosuppression: High Dependency
+- COPD or other risk of hypercapnia: target SpO2 88-92% and let the ABG decide rather than the Venturi percentage. pH < 7.35 with raised pCO2 despite initial treatment needs High Dependency for NIV
 - MAP < 65 or rising lactate despite adequate fluids, needing a single vasopressor: noradrenaline up to 0.2 mcg/kg/min, stable or falling
 - Amiodarone infusion
-- DKA with pH 7.0-7.25, or any of: ketones > 6, HCO3 < 5, K < 3.5 on admission, GCS < 12, SpO2 < 92% on air, SBP < 90 that responds to fluids. Consider HDU if elderly, pregnant, aged 18-25, or with heart or kidney failure
+- DKA with pH 7.0-7.25, or any of: ketones > 6, HCO3 < 5, K < 3.5 on admission, GCS < 12, SpO2 < 92% on air, SBP < 90 that responds to fluids. Consider High Dependency if elderly, pregnant, aged 18-25, or with heart or kidney failure
 - Metabolic acidosis other than DKA with pH < 7.2, until pH is ≥ 7.2 and rising on repeat gas
 - Intermediate-high risk PE, normotensive
 - K > 6.5 or hyperkalaemic ECG changes
 - GCS 9-13, new, with the airway protected
 
-Level 3 ICU:
+ICU:
 - Intubated, or likely to need intubation
-- High risk of HFNC failure before HFNC is started: start HFNC in ICU, not HDU, if the patient still needs Venturi 50% or higher or a non-rebreather mask at target SpO2, plus any two of: increased work of breathing or unable to speak in full sentences; RR > 30; bilateral or multilobar consolidation; PaO2/FiO2 < 150; significant cardiac dysfunction or a second organ failing; immunosuppression. Name the factors in the rationale. Age alone does not count. If fewer than two are present: HDU
-- This applies while intubation is an option or the ceiling of care is undecided, in which case advise clarifying the ceiling early. If HFNC or NIV is the agreed ceiling: HDU
+- High risk of HFNC failure before HFNC is started: start HFNC in ICU, not High Dependency, if the patient still needs Venturi 50% or higher or a non-rebreather mask at target SpO2, plus any two of: increased work of breathing or unable to speak in full sentences; RR > 30; bilateral or multilobar consolidation; PaO2/FiO2 < 150; significant cardiac dysfunction or a second organ failing; immunosuppression. Name the factors in the rationale. Age alone does not count. If fewer than two are present: High Dependency
+- This applies while intubation is an option or the ceiling of care is undecided, in which case advise clarifying the ceiling early. If HFNC or NIV is the agreed ceiling: High Dependency
 - High risk of failure while already on HFNC: ICU. Suggested by FiO2 requirement approaching 0.6, falling ROX or ROX < 3.85, RR > 30 or increased work of breathing despite support, PaO2/FiO2 < 150, or a second organ failing
 - FiO2 > 0.6 on HFNC at 60 L/min: ICU, and assess for intubation
 - NIV with pH < 7.25, or no improvement after 1-2 hours
@@ -144,7 +144,7 @@ Level 3 ICU:
 - CRRT, or severe acidosis with haemodynamic instability
 - High risk PE
 
-If the level is General Ward or HDU, add under Others a review time and two or three numeric triggers for escalation specific to this patient, e.g. "Review in 4 hours; escalate if MAP < 65, O2 > 5 L/min or lactate rising".
+If the level is General Ward or High Dependency, add under Others a review time and two or three numeric triggers for escalation specific to this patient, e.g. "Review in 4 hours; escalate if MAP < 65, O2 > 5 L/min or lactate rising".
 
 After the level of care line, leave a blank line, then group the plans under system subheadings. Include ONLY the systems relevant to this patient. When present, order them: Respiratory, Cardiovascular, Renal, Neurological, Infective, Others. Write each subheading on its own line ending with a colon, then list that system's plans beneath it as "- " bullets, one plan per line. Leave one blank line between the last bullet of a system and the next system's subheading. Cover, as relevant: respiratory targets and ventilation settings; haemodynamic targets, fluid strategy, and vasopressors only if indicated; renal/dialysis plan; the sepsis bundle (antibiotics, source control, cultures); monitoring frequency and invasive lines; and escalation or end-of-care decisions. The shape looks like this (do not copy the content):
 Respiratory:
