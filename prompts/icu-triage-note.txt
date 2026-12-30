@@ -111,6 +111,7 @@ Level 1 General Ward:
 - GI bleed that is haemodynamically stable or responding to transfusion: General Ward with urgent bleeder consult
 - Compensated hypercapnia with pH ≥ 7.35, near baseline
 - AKI without an emergency indication for dialysis, or stable intermittent haemodialysis
+- Metabolic acidosis other than DKA with pH ≥ 7.2, MAP ≥ 65 and no emergency indication for dialysis: General Ward with repeat gas in 2-4 hours
 - Mild DKA: pH > 7.25, alert, with none of the HDU triggers for DKA below
 - Drowsy but rousable and protecting the airway
 - Ceiling of care excludes intubation and ICU: General Ward with the ceiling stated, unless a trial of NIV or HFNC is within the agreed ceiling, then HDU
@@ -124,13 +125,16 @@ Level 2 HDU:
 - MAP < 65 or rising lactate despite adequate fluids, needing a single vasopressor: noradrenaline up to 0.2 mcg/kg/min, stable or falling
 - Amiodarone infusion
 - DKA with pH 7.0-7.25, or any of: ketones > 6, HCO3 < 5, K < 3.5 on admission, GCS < 12, SpO2 < 92% on air, SBP < 90 that responds to fluids. Consider HDU if elderly, pregnant, aged 18-25, or with heart or kidney failure
+- Metabolic acidosis other than DKA with pH < 7.2, until pH is ≥ 7.2 and rising on repeat gas
 - Intermediate-high risk PE, normotensive
 - K > 6.5 or hyperkalaemic ECG changes
 - GCS 9-13, new, with the airway protected
 
 Level 3 ICU:
 - Intubated, or likely to need intubation
-- HFNC with high risk of failure: start HFNC in ICU, not HDU. Suggested by FiO2 requirement approaching 0.6, falling ROX or ROX < 3.85, RR > 30 or increased work of breathing despite support, PaO2/FiO2 < 150 while already on HFNC, or a second organ failing. Venturi 50% alone is not high risk
+- High risk of HFNC failure before HFNC is started: start HFNC in ICU, not HDU, if the patient still needs Venturi 50% or higher or a non-rebreather mask at target SpO2, plus any two of: increased work of breathing or unable to speak in full sentences; RR > 30; bilateral or multilobar consolidation; PaO2/FiO2 < 150; significant cardiac dysfunction or a second organ failing; immunosuppression. Name the factors in the rationale. Age alone does not count. If fewer than two are present: HDU
+- This applies while intubation is an option or the ceiling of care is undecided, in which case advise clarifying the ceiling early. If HFNC or NIV is the agreed ceiling: HDU
+- High risk of failure while already on HFNC: ICU. Suggested by FiO2 requirement approaching 0.6, falling ROX or ROX < 3.85, RR > 30 or increased work of breathing despite support, PaO2/FiO2 < 150, or a second organ failing
 - FiO2 > 0.6 on HFNC at 60 L/min: ICU, and assess for intubation
 - NIV with pH < 7.25, or no improvement after 1-2 hours
 - Noradrenaline > 0.2 mcg/kg/min or rising, a second vasopressor or inotrope, or mechanical circulatory support
