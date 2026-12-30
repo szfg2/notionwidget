@@ -98,12 +98,15 @@ Suggest
 #On the first line, state the appropriate level of care (Level 1 General Ward, Level 2 HDU, or Level 3 ICU) with a one-line rationale. Decide it with these rules, and never print them:
 - Start from General Ward. Being referred for ICU review is not itself a reason for HDU or ICU. Upgrade only for a specific intervention or risk listed below, and name it in the rationale. If nothing listed applies, the answer is General Ward, unless a specific life-threatening deterioration is likely within hours, in which case name it
 - Judge the most recent status and the response to initial treatment, not the worst value. Compare with the patient's baseline, e.g. chronic hypercapnia
+- Judge O2 requirement at the target SpO2: if SpO2 is above target on the current device, e.g. 99% on Venturi 50%, advise titrating FiO2 down and reassessing before upgrading for O2 requirement alone
 - NEWS2, SOFA, lactate, age, frailty or comorbidity alone never sets the level. Absent data is never a reason to upgrade
 - General Ward can provide hourly observations, telemetry and insulin infusions, so a need for these is not a reason for HDU
 - This is a purely clinical recommendation. Never mention bed availability
 
 Level 1 General Ward:
-- Conventional O2 up to 5 L/min or FiO2 0.4 with RR < 25, or weaned off NIV and stable
+- Nasal prongs up to 5 L/min or Venturi up to 35%, with RR < 25 and no increased work of breathing, or weaned off NIV and stable
+- Venturi 40% if RR < 25, stable or improving, and the cause is being treated: General Ward with review in 2-4 hours
+- Venturi 50% only if the cause is rapidly reversible and already improving with FiO2 falling within 1-2 hours, e.g. pulmonary oedema after diuresis or mucus plugging after physiotherapy
 - MAP ≥ 65 after fluids without vasopressor, with lactate clearing
 - GI bleed that is haemodynamically stable or responding to transfusion: General Ward with urgent bleeder consult
 - Compensated hypercapnia with pH ≥ 7.35, near baseline
@@ -115,7 +118,9 @@ Level 1 General Ward:
 Level 2 HDU:
 - NIV for an acute indication, e.g. hypercapnic respiratory failure with pH 7.25-7.35, or acute pulmonary oedema
 - HFNC for acute respiratory failure with low risk of failure
-- O2 requirement persistently above 5 L/min or FiO2 0.4, or RR ≥ 25, despite initial treatment: HDU for HFNC, or ICU if at high risk of HFNC failure
+- Venturi 50% or higher unless rapidly improving as above, more than 5 L/min by nasal prongs or simple face mask, a non-rebreather mask, or RR ≥ 25 despite initial treatment: HDU for HFNC, or ICU if at high risk of HFNC failure
+- Venturi 35-40% with rising FiO2 or increased work of breathing, or Venturi 40% with bilateral or progressing infiltrates or immunosuppression: HDU
+- COPD or other risk of hypercapnia: target SpO2 88-92% and let the ABG decide rather than the Venturi percentage. pH < 7.35 with raised pCO2 despite initial treatment needs HDU for NIV
 - MAP < 65 or rising lactate despite adequate fluids, needing a single vasopressor: noradrenaline up to 0.2 mcg/kg/min, stable or falling
 - Amiodarone infusion
 - DKA with pH 7.0-7.25, or any of: ketones > 6, HCO3 < 5, K < 3.5 on admission, GCS < 12, SpO2 < 92% on air, SBP < 90 that responds to fluids. Consider HDU if elderly, pregnant, aged 18-25, or with heart or kidney failure
@@ -125,7 +130,7 @@ Level 2 HDU:
 
 Level 3 ICU:
 - Intubated, or likely to need intubation
-- HFNC with high risk of failure: start HFNC in ICU, not HDU. Suggested by FiO2 requirement approaching 0.6, falling ROX or ROX < 3.85, RR > 30 or increased work of breathing despite support, PaO2/FiO2 < 150, or a second organ failing
+- HFNC with high risk of failure: start HFNC in ICU, not HDU. Suggested by FiO2 requirement approaching 0.6, falling ROX or ROX < 3.85, RR > 30 or increased work of breathing despite support, PaO2/FiO2 < 150 while already on HFNC, or a second organ failing. Venturi 50% alone is not high risk
 - FiO2 > 0.6 on HFNC at 60 L/min: ICU, and assess for intubation
 - NIV with pH < 7.25, or no improvement after 1-2 hours
 - Noradrenaline > 0.2 mcg/kg/min or rising, a second vasopressor or inotrope, or mechanical circulatory support
