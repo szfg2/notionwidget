@@ -28,7 +28,6 @@ Triage for: #fill in referral reason#
 #Baseline function#
 
 Past Medical History
-- #For patients ≥ 75 years, assign a Clinical Frailty Scale (CFS) score 1-9 based on status 2 weeks prior to admission#
 #List the patient's past medical conditions as a numbered list. Rules:
 - Include ONLY conditions diagnosed BEFORE this admission. Anything new this admission (new diagnoses, complications, incidental findings, new imaging or echo findings) belongs in Current Admission Summary or Impression, never here. An existing condition stays here, but describe it as it was before this admission
 - The numbered line is the condition name with its stage or grade where established, e.g. "COPD GOLD 3", "CKD stage 3b"
