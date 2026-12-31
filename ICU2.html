@@ -625,6 +625,9 @@
   .ip-block textarea.block-edit { min-height: 180px; font-size: 13px; padding: 8px 10px; background: var(--surface-2); font-family: var(--sans); }
   .ip-block.cp-block textarea.block-edit { min-height: 340px; font-family: var(--mono); font-size: 12.5px; }
   .ip-sec textarea.jobbox { field-sizing: content; min-height: 130px; font-size: 13px; padding: 7px 9px; background: var(--surface-2); }
+  .plan-notes { margin-bottom: 10px; }
+  .plan-notes textarea { field-sizing: content; min-height: 90px; font-size: 13px; padding: 7px 9px; border-color: var(--warn); }
+  .plan-notes .ask-note { margin: 5px 0 0; }
   .ip-sec textarea.sysplans-box { min-height: 180px; font-size: 13px; padding: 8px 10px; background: var(--surface-2); line-height: 1.55; }
   .cp-empty { color: var(--faint); font-style: italic; font-size: 13px; }
   .imp-bullets { margin: 0; padding-left: 18px; }
@@ -2448,7 +2451,8 @@ function caseContextOf(p) {
     ((p.concern || "").trim() ? "\n\nCLINICAL CONCERN:\n" + p.concern.trim() : "") +
     ((p.caseSummary || "").trim() && p.caseSummary !== p.triageNote ? "\n\nCASE SUMMARY:\n" + p.caseSummary.trim() : "") +
     ((p.triageNote || "").trim() ? "\n\nICU TRIAGE NOTE:\n" + p.triageNote.trim() : "") +
-    ((p.jobs || "").trim() ? "\n\nCURRENT PLANS / JOB LIST:\n" + p.jobs.trim() : "");
+    ((p.jobs || "").trim() ? "\n\nCURRENT PLANS / JOB LIST:\n" + p.jobs.trim() : "") +
+    ((p.planNotes || "").trim() ? "\n\nCLINICIAN'S ROUNDING NOTES (newer than the job list, not yet worked into it):\n" + p.planNotes.trim() : "");
 }
 
 /* ============================================================== *
@@ -3143,7 +3147,34 @@ function inPanel(id) {
   });
   section(roundPane, "Summarised history", sumHost);
   section(roundPane, "Objective (B–I)", objHost);
-  section(roundPane, "Plans / Job list", jobBox);
+  // Notes: plans typed while rounding, kept apart from the job list. The icu2-review skill later
+  // works them into the plans, moves them to the update history and clears this box.
+  const notesBtn = make("button", "ghost-btn", "Notes");
+  notesBtn.title = "Your plans while rounding, for Claude to work into the job list later";
+  const notesWrap = make("div", "plan-notes");
+  notesWrap.style.display = "none";
+  const notesBox = make("textarea");
+  notesBox.placeholder = "Plans while rounding, e.g. stop mero after today; aim -1 L; repeat K 8pm; update family…";
+  notesBox.setAttribute("aria-label", "Rounding notes");
+  notesWrap.append(notesBox, make("p", "ask-note", "Saves by itself. When you're done, ask Claude in VS Code to \"update plans from my notes\"."));
+  const markNotes = () => {
+    const has = !!notesBox.value.trim();
+    notesBtn.textContent = has ? "Notes ●" : "Notes";
+    notesBtn.classList.toggle("on", has);
+  };
+  notesBtn.addEventListener("click", () => {
+    const open = notesWrap.style.display === "none";
+    notesWrap.style.display = open ? "" : "none";
+    notesBtn.setAttribute("aria-expanded", String(open));
+    if (open) notesBox.focus();
+  });
+  notesBox.addEventListener("input", () => {
+    markNotes();
+    queueFieldSave(listKey, id, "planNotes", notesBox.value, "Update ICU2 rounding notes", { planNotesAt: new Date().toISOString() });
+  });
+  const plansHost = make("div");
+  plansHost.append(notesWrap, jobBox);
+  section(roundPane, "Plans / Job list", plansHost, notesBtn);
 
   // ---- Tab 2: Clinical Picture (A–L Clinical Picture, Impression, Detailed System Plans, Update log) ----
   const clinPane = make("div");
@@ -3239,6 +3270,8 @@ function inPanel(id) {
     block(cpHost, "clinicalPicture", clinicalPictureHtml, "cp-block", true);
     block(impHost, "impression", impressionHtml, "", true);
     if (document.activeElement !== jobBox) jobBox.value = p.jobs || "";
+    if (document.activeElement !== notesBox) notesBox.value = p.planNotes || "";
+    markNotes();
     if (document.activeElement !== spBox) spBox.value = p.systemPlans || "";
     renderUpdateLog(p);
   };
@@ -3870,9 +3903,9 @@ async function transferCase(p, target, btns) {
 /* ============================================================== *
  *  Debounced field autosave                                      *
  * ============================================================== */
-function queueFieldSave(listKey, id, field, value, message) {
+function queueFieldSave(listKey, id, field, value, message, extra) {
   const local = data[listKey].find(p => p.id === id);
-  if (local) local[field] = value;
+  if (local) Object.assign(local, { [field]: value }, extra);
   const tkey = listKey + ":" + id + ":" + field;
   if (saveTimers.has(tkey)) clearTimeout(saveTimers.get(tkey));
   setListStatus(listKey, "Editing…");
@@ -3882,7 +3915,7 @@ function queueFieldSave(listKey, id, field, value, message) {
     try {
       await mutateRemote(d => {
         const rec = d[listKey].find(x => x.id === id);
-        if (rec) rec[field] = value;
+        if (rec) Object.assign(rec, { [field]: value }, extra);
         return d;
       }, message);
       setListStatus(listKey, "Saved ✓ " + timeNow(), true);
