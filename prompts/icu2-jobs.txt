@@ -28,6 +28,7 @@ Do NOT write generic call triggers or routine monitoring such as "Call if MAP < 
 IO line (always, second last):
 - Format: "- IO: aim net -1 L by 6am 1/1 (now -196 ml); FR 800 ml/day". Target net balance for the 06:00 to 06:00 day with its end date, the running balance so far, then fluid restriction or UF only if ordered
 - Use the latest target in the notes, with "aim". If the notes give none, propose one that fits the volume status, pressors, renal function and RRT, and write "suggest" instead of "aim"
+- The app's IO targets column shows only the "aim" part and "FR", so put your own conditions in a separate part after ";", never inside the "aim" part (e.g. "- IO: aim UF 2 L on SLED 31/12 (now +351 ml); minimal if dry on POCUS; FR 800 ml/day")
 - If blood loss or shock makes a net target wrong, say what to replace instead (e.g. "- IO: replace losses, no negative target while bleeding")
 
 Bloods line (always, last):

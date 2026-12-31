@@ -465,6 +465,19 @@
   .up-who { font-weight: 650; overflow-wrap: anywhere; }
   .up-task { color: var(--text); }
   .up-note { color: var(--muted); }
+  .up-top { align-items: center; }
+  .up-top .eyebrow { margin: 0; }
+  .up-top .up-time { background: var(--warn); color: var(--accent-ink); }
+  .up-top .up-gap { color: var(--warn); font-weight: 650; }
+  .up-top .up-beds { color: var(--text); }
+  .up-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 28px; margin-top: 10px; }
+  .up-cols > div:only-child { grid-column: 1 / -1; }
+  .up-colhead { font-size: 11.5px; font-weight: 650; color: var(--muted); padding-bottom: 6px; }
+  .up-item.ended .up-task { color: var(--faint); }
+  @media (max-width: 760px) {
+    .up-cols { grid-template-columns: minmax(0, 1fr); }
+    .up-cols > div + div { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border-strong); }
+  }
 
   /* ---------- Inpatient List: names | middle (Rounding / Clinical Picture) | tools ---------- */
   .ip-grid {
@@ -2118,6 +2131,7 @@ const UP_TIME_STRICT = "(?:" + UP_CLOCK + ")(?![\\w/])";   // in running text, w
 const UP_DATE = "(?:\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|today|tomorrow|tmr)(?![\\w/])";
 const upWhen = t => "(?:" + t + "(?:[\\s,]+" + UP_DATE + ")?|" + UP_DATE + "[\\s,]+" + t + ")";
 const UP_RECENT_MIN = 120;   // a passed time stays in view this long
+const UP_JUST_PASSED_MIN = 30;   // and this long on the closed panel's one line
 const UP_FOLD_MIN = 360;     // a group further off than this (the next 6am round) starts folded if it is
 const UP_FOLD_BEDS = 5;      // at least this big
 
@@ -2194,6 +2208,31 @@ function upcomingGroups(listKey, now) {
   return [...groups.entries()].sort((a, b) => a[0] === b[0] ? 0 : a[0] - b[0]).map(e => e[1]);
 }
 
+/* IO targets the team set: "IO: team aim -1.5 L by 6am 1/1 (now -522 ml); hold net UF until repeat Hb; FR 800 ml/day"
+ * gives "-1.5 L by 6am 1/1; FR 800 ml/day". Only "aim" and fluid restriction come from the notes;
+ * "suggest" and other conditions are Claude's, so they stay in the job list only. */
+function ioTargets(listKey, now) {
+  const out = [];
+  for (const p of sortedList(listKey)) {
+    const line = (p.jobs || "").split("\n").map(l => l.replace(/^[-•*\s]+/, "")).find(l => /^IO\s*:/i.test(l));
+    if (!line) continue;
+    const keep = [];
+    let ended = false;
+    for (const part of line.replace(/^IO\s*:/i, "").split(";")) {
+      const clause = part.replace(/\(.*$/, "").replace(/[,\s]*\bsuggest\b.*$/i, "").replace(/\s+/g, " ").trim();
+      const aim = clause.match(/^(?:team\s+)?aim\s+(.+)$/i);
+      if (aim) {
+        keep.push(aim[1]);
+        const by = aim[1].match(new RegExp("\\bby\\s+(" + upWhen(UP_TIME) + ")", "i"));
+        const due = by && parseDue(by[1], now);
+        if (due && due < now) ended = true;
+      } else if (/^(?:FR|fluid restrict\w*)\b/i.test(clause)) keep.push(clause);
+    }
+    if (keep.length) out.push({ bed: p.location || "", name: p.name || "", task: keep.join("; "), note: ended ? "ended, needs new target" : "", ended });
+  }
+  return out;
+}
+
 function fmtDueTime(d) {
   const h = d.getHours(), m = d.getMinutes();
   return (h % 12 || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h < 12 ? "am" : "pm");
@@ -2217,9 +2256,10 @@ function renderUpcoming(listKey) {
   const el = $(LISTS[listKey].upcoming);
   const now = new Date();
   const groups = upcomingGroups(listKey, now);
+  const targets = ioTargets(listKey, now);
   el.innerHTML = "";
-  el.style.display = groups.length ? "" : "none";
-  if (!groups.length) return;
+  el.style.display = groups.length || targets.length ? "" : "none";
+  if (!groups.length && !targets.length) return;
 
   const mk = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -2239,7 +2279,7 @@ function renderUpcoming(listKey) {
   const rows = g => {
     const box = mk("div", "up-rows");
     for (const it of g.items) {
-      const row = mk("div", "up-item");
+      const row = mk("div", "up-item" + (it.ended ? " ended" : ""));
       const who = mk("span", "up-who", it.bed || it.name || "—");
       if (it.bed && it.name) who.title = it.name;
       const task = mk("span", "up-task", (it.blood ? "🩸 " : "") + it.task);
@@ -2259,17 +2299,41 @@ function renderUpcoming(listKey) {
     h.appendChild(mk("span", "up-count", beds + (beds === 1 ? " bed" : " beds")));
   };
 
-  el.appendChild(mk("span", "eyebrow", "⏰ Upcoming"));
   const age = g => g.due ? (now - g.due) / 60e3 : -Infinity;
   const old = groups.filter(g => age(g) > UP_RECENT_MIN);
   const live = groups.filter(g => age(g) <= UP_RECENT_MIN);
   const next = live.find(g => g.due && age(g) <= 0);
+
+  // Closed, the panel is one line: the next draw and its beds, plus any that has just gone past.
+  const [panel, top] = fold("panel", false, "up-panel");
+  top.classList.add("up-top");
+  top.appendChild(mk("span", "eyebrow", "⏰ Upcoming"));
+  if (next) {
+    const day = fmtDueDay(next.due, now);
+    top.append(mk("span", "up-time", fmtDueTime(next.due)), mk("span", "up-gap", (day ? day + ", " : "") + fmtDueGap(next.due, now)),
+      mk("span", "up-beds", [...new Set(next.items.map(i => i.bed || i.name))].join(", ")));
+  }
+  const justPassed = live.filter(g => age(g) > 0 && age(g) <= UP_JUST_PASSED_MIN);
+  if (justPassed.length) top.appendChild(mk("span", "up-day", justPassed.map(g => fmtDueTime(g.due)).join(", ") + " just passed"));
+  el.appendChild(panel);
+  const cols = mk("div", "up-cols");
+  panel.appendChild(cols);
+  const jobsCol = mk("div", "");
+  if (groups.length) {
+    jobsCol.appendChild(mk("div", "up-colhead", "Bloods and timed jobs"));
+    cols.appendChild(jobsCol);
+  }
+  if (targets.length) {
+    const ioCol = mk("div", "");
+    ioCol.append(mk("div", "up-colhead", "IO targets from ward round"), rows({ items: targets }));
+    cols.appendChild(ioCol);
+  }
   for (const g of live) {
     const cls = "up-group" + (g === next ? " next" : "") + (age(g) > 0 ? " passed" : "");
     const [d, s] = fold(g.due ? g.due.getTime() : "none", g === next || g.items.length < UP_FOLD_BEDS || -age(g) < UP_FOLD_MIN, cls);
     headInto(s, g);
     d.appendChild(rows(g));
-    el.appendChild(d);
+    jobsCol.appendChild(d);
   }
   if (old.length) {
     const [d, s] = fold("old", false, "up-group old");
@@ -2279,7 +2343,7 @@ function renderUpcoming(listKey) {
       headInto(h, g);
       d.append(h, rows(g));
     }
-    el.appendChild(d);
+    jobsCol.appendChild(d);
   }
 }
 setInterval(() => {
