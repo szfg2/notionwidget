@@ -439,10 +439,16 @@
     margin-bottom: 14px;
   }
   .upcoming .eyebrow { color: var(--warn); margin-bottom: 8px; }
-  .up-item { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; font-size: 13.5px; flex-wrap: wrap; }
+  .up-group { padding: 6px 0; border-top: 1px solid var(--border); }
+  .up-group:first-of-type { border-top: 0; padding-top: 0; }
+  .up-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+  summary.up-head { cursor: pointer; list-style: none; }
+  summary.up-head::-webkit-details-marker { display: none; }
+  summary.up-head::after { content: "▸"; margin-left: auto; color: var(--faint); }
+  details[open] > summary.up-head::after { content: "▾"; }
   .up-time {
     font-family: var(--mono);
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 700;
     color: var(--warn);
     background: color-mix(in srgb, var(--warn) 14%, transparent);
@@ -451,8 +457,14 @@
     padding: 1px 8px;
     white-space: nowrap;
   }
-  .up-who { font-weight: 650; white-space: nowrap; }
+  .up-group.next > .up-head .up-time { background: var(--warn); color: var(--accent-ink); }
+  .up-group.next > .up-head .up-gap { color: var(--warn); font-weight: 650; }
+  .up-group.passed .up-time, .up-group.old .up-time { color: var(--muted); background: none; border-color: var(--border-strong); }
+  .up-rows { padding: 5px 0 2px; }
+  .up-item { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 2px 0; font-size: 13.5px; }
+  .up-who { font-weight: 650; overflow-wrap: anywhere; }
   .up-task { color: var(--text); }
+  .up-note { color: var(--muted); }
 
   /* ---------- Inpatient List: names | middle (Rounding / Clinical Picture) | tools ---------- */
   .ip-grid {
@@ -599,7 +611,7 @@
   .ip-block strong { color: var(--accent-strong); font-weight: 650; }
   .ip-block textarea.block-edit { min-height: 180px; font-size: 13px; padding: 8px 10px; background: var(--surface-2); font-family: var(--sans); }
   .ip-block.cp-block textarea.block-edit { min-height: 340px; font-family: var(--mono); font-size: 12.5px; }
-  .ip-sec textarea.jobbox { min-height: 130px; font-size: 13px; padding: 7px 9px; background: var(--surface-2); }
+  .ip-sec textarea.jobbox { field-sizing: content; min-height: 130px; font-size: 13px; padding: 7px 9px; background: var(--surface-2); }
   .ip-sec textarea.sysplans-box { min-height: 180px; font-size: 13px; padding: 8px 10px; background: var(--surface-2); line-height: 1.55; }
   .cp-empty { color: var(--faint); font-style: italic; font-size: 13px; }
   .imp-bullets { margin: 0; padding-left: 18px; }
@@ -1202,7 +1214,7 @@ const CONFIG = {
   IMPRESSION_PROMPT: "prompts/icu2-impression.txt",
   REVIEW_PROMPT: "prompts/icu-review-note.txt",
   CASE_PROMPT: "prompts/icu-case-summary.txt",
-  JOBS_PROMPT: "prompts/icu-overnight-jobs.txt"
+  JOBS_PROMPT: "prompts/icu2-jobs.txt"
 };
 
 const ASK_SYSTEM =
@@ -2097,73 +2109,182 @@ function sortedList(listKey) {
   });
 }
 
-/* ---- Upcoming timed jobs: lines containing "@" ---- */
+/* ---- Upcoming: timed jobs and planned bloods, grouped by the time they are due ----
+ * "- Bloods: ABG, K @ 4pm 31/12; FBC, RP @ 6am 1/1" gives one entry per draw. The older
+ * "Bloods: 1/1 6am FBC, RP; repeat ABG @ 4pm 31/12" also works. Other lines need "@ time". */
+const UP_CLOCK = "\\d{1,2}:\\d{2}\\s*(?:am|pm)?|\\d{1,2}(?:\\.\\d{2})?\\s*(?:am|pm)|\\d{4}\\s*(?:hrs?|h)";
+const UP_TIME = "(?:" + UP_CLOCK + "|\\d{4}|\\d{1,2}\\s*(?:hrs?|h))(?![\\w/])";   // after an "@"
+const UP_TIME_STRICT = "(?:" + UP_CLOCK + ")(?![\\w/])";   // in running text, where "4h" is a gap, not a time
+const UP_DATE = "(?:\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|today|tomorrow|tmr)(?![\\w/])";
+const upWhen = t => "(?:" + t + "(?:[\\s,]+" + UP_DATE + ")?|" + UP_DATE + "[\\s,]+" + t + ")";
+const UP_RECENT_MIN = 120;   // a passed time stays in view this long
+const UP_FOLD_MIN = 360;     // a group further off than this (the next 6am round) starts folded if it is
+const UP_FOLD_BEDS = 5;      // at least this big
+
 function parseTimeMinutes(s) {
-  const t = String(s).trim().toLowerCase();
-  const toMin = (h, min, ap) => {
-    if (ap === "pm" && h < 12) h += 12;
-    if (ap === "am" && h === 12) h = 0;
-    return (h < 24 && min < 60) ? h * 60 + min : null;
-  };
-  let m = t.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?/);
-  if (m) return toMin(+m[1], +m[2], m[3]);
-  m = t.match(/^(\d{1,2})\s*(am|pm)/);
-  if (m) return toMin(+m[1], 0, m[2]);
-  m = t.match(/^(\d{2})(\d{2})(?:h|hrs)?\b/);
-  if (m) return toMin(+m[1], +m[2]);
-  m = t.match(/^(\d{1,2})(?:h|hrs)?\b/);
-  if (m) return toMin(+m[1], 0);
-  return null;
+  const m = String(s).trim().toLowerCase().match(/^(\d{1,2})(?:[:.]?(\d{2}))?\s*(am|pm)?/);
+  if (!m) return null;
+  let h = +m[1];
+  const min = +(m[2] || 0);
+  if (m[3] && (h < 1 || h > 12)) return null;
+  if (m[3] === "pm" && h < 12) h += 12;
+  if (m[3] === "am" && h === 12) h = 0;
+  return (h < 24 && min < 60) ? h * 60 + min : null;
 }
 
-function upcomingItems(listKey) {
-  const items = [];
-  for (const p of data[listKey]) {
+function parseDue(text, now) {
+  const mins = parseTimeMinutes((text.match(new RegExp("(?<![\\d/])" + UP_TIME, "i")) || [""])[0]);
+  if (mins === null) return null;
+  const at = (y, mo, d) => new Date(y, mo, d, Math.floor(mins / 60), mins % 60);
+  const y = now.getFullYear(), mo = now.getMonth(), day = now.getDate();
+  const dm = text.match(/(\d{1,2})\/(\d{1,2})/);
+  if (dm) {
+    if (+dm[2] < 1 || +dm[2] > 12 || +dm[1] < 1 || +dm[1] > 31) return null;
+    // No year given: take the one that puts the date nearest to now (1/1 read on 31/12).
+    return [y - 1, y, y + 1].map(yy => at(yy, +dm[2] - 1, +dm[1]))
+      .reduce((best, d) => Math.abs(d - now) < Math.abs(best - now) ? d : best);
+  }
+  if (/tomorrow|tmr/i.test(text)) return at(y, mo, day + 1);
+  const today = at(y, mo, day);
+  // No date given: today, unless that was over 6 hours ago ("@ 2am" read in the evening).
+  return !/today/i.test(text) && now - today > 6 * 3600e3 ? at(y, mo, day + 1) : today;
+}
+
+function timedJobs(line, now) {
+  const text = line.replace(/^[-•*\s]+/, "").trim();
+  const blood = /^bloods?\s*:/i.test(text);
+  if (!text || (!blood && !text.includes("@"))) return [];
+  const tidy = t => t.replace(/^\s*(?:repeat\s+)?/i, "").replace(/^[\s,:]+|[\s,:]+$/g, "");
+  const out = [];
+  for (const part of blood ? text.replace(/^bloods?\s*:/i, "").split(";") : [text]) {
+    const clause = part.trim();
+    if (!clause || (blood && /^(none|nil)\b/i.test(clause))) continue;
+    const idx = clause.indexOf("@");
+    let task, when, note = "";
+    if (idx !== -1) {
+      const rest = clause.slice(idx + 1).trim();
+      const m = rest.match(new RegExp("^" + upWhen(UP_TIME), "i"));
+      task = clause.slice(0, idx);
+      when = m ? m[0] : "";
+      note = m ? rest.slice(m[0].length) : rest;
+    } else {
+      const m = clause.match(new RegExp("(?<![\\w/])" + upWhen(UP_TIME_STRICT), "i"));
+      when = m ? m[0] : "";
+      task = m ? clause.slice(0, m.index) + " " + clause.slice(m.index + m[0].length) : clause;
+    }
+    const due = when ? parseDue(when, now) : null;
+    if (when && !due) note = when + " " + note;
+    note = note.replace(/^[\s,;:]+/, "").trim();
+    out.push({ blood, due, task: (blood ? tidy(task) : task.trim()) || "(see plans/job list)", note });
+  }
+  return out;
+}
+
+function upcomingGroups(listKey, now) {
+  const groups = new Map();
+  for (const p of sortedList(listKey)) {
     for (const line of (p.jobs || "").split("\n")) {
-      const idx = line.indexOf("@");
-      if (idx === -1 || !line.trim()) continue;
-      const task = line.slice(0, idx).replace(/^[-•*\s]+/, "").trim();
-      const time = line.slice(idx + 1).trim();
-      items.push({
-        who: [p.location, p.name].filter(Boolean).join(" · "),
-        task: task || "(see plans/job list)",
-        time,
-        sort: parseTimeMinutes(time)
-      });
+      for (const job of timedJobs(line, now)) {
+        const key = job.due ? job.due.getTime() : Infinity;
+        if (!groups.has(key)) groups.set(key, { due: job.due, items: [] });
+        groups.get(key).items.push({ ...job, bed: p.location || "", name: p.name || "" });
+      }
     }
   }
-  items.sort((a, b) => (a.sort === null ? 9999 : a.sort) - (b.sort === null ? 9999 : b.sort));
-  return items;
+  return [...groups.entries()].sort((a, b) => a[0] === b[0] ? 0 : a[0] - b[0]).map(e => e[1]);
 }
+
+function fmtDueTime(d) {
+  const h = d.getHours(), m = d.getMinutes();
+  return (h % 12 || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h < 12 ? "am" : "pm");
+}
+function fmtDueDay(d, now) {
+  const midnight = x => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  const days = Math.round((midnight(d) - midnight(now)) / 86400e3);
+  const date = d.getDate() + "/" + (d.getMonth() + 1);
+  return days === 0 ? "" : days === 1 ? "tomorrow " + date : days === -1 ? "yesterday " + date : date;
+}
+function fmtDueGap(d, now) {
+  const mins = Math.round((d - now) / 60e3), n = Math.abs(mins);
+  if (n < 1) return "now";
+  const gap = n < 60 ? n + " min" : Math.floor(n / 60) + "h" + (n % 60 ? " " + (n % 60) + "min" : "");
+  return mins > 0 ? "in " + gap : gap + " ago";
+}
+
+const upOpen = {};       // folds he has opened or closed himself, kept across re-renders
 
 function renderUpcoming(listKey) {
   const el = $(LISTS[listKey].upcoming);
-  const items = upcomingItems(listKey);
+  const now = new Date();
+  const groups = upcomingGroups(listKey, now);
   el.innerHTML = "";
-  if (!items.length) { el.style.display = "none"; return; }
-  el.style.display = "";
-  const head = document.createElement("span");
-  head.className = "eyebrow";
-  head.textContent = "⏰ Upcoming";
-  el.appendChild(head);
-  for (const it of items) {
-    const row = document.createElement("div");
-    row.className = "up-item";
-    const time = document.createElement("span");
-    time.className = "up-time";
-    time.textContent = it.time ? "@ " + it.time : "@";
-    const who = document.createElement("span");
-    who.className = "up-who";
-    who.textContent = it.who || "—";
-    const task = document.createElement("span");
-    task.className = "up-task";
-    task.textContent = it.task;
-    row.appendChild(time);
-    row.appendChild(who);
-    row.appendChild(task);
-    el.appendChild(row);
+  el.style.display = groups.length ? "" : "none";
+  if (!groups.length) return;
+
+  const mk = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  };
+  const fold = (key, open, cls) => {
+    const d = mk("details", cls);
+    const k = listKey + ":" + key;
+    d.open = k in upOpen ? upOpen[k] : open;
+    const s = mk("summary", "up-head");
+    s.addEventListener("click", () => { upOpen[k] = !d.open; });
+    d.appendChild(s);
+    return [d, s];
+  };
+  const rows = g => {
+    const box = mk("div", "up-rows");
+    for (const it of g.items) {
+      const row = mk("div", "up-item");
+      const who = mk("span", "up-who", it.bed || it.name || "—");
+      if (it.bed && it.name) who.title = it.name;
+      const task = mk("span", "up-task", (it.blood ? "🩸 " : "") + it.task);
+      if (it.note) task.appendChild(mk("span", "up-note", " · " + it.note));
+      row.append(who, task);
+      box.appendChild(row);
+    }
+    return box;
+  };
+  const headInto = (h, g) => {
+    if (!g.due) { h.appendChild(mk("span", "up-time", "No time set")); return; }
+    h.appendChild(mk("span", "up-time", fmtDueTime(g.due)));
+    const day = fmtDueDay(g.due, now);
+    if (day) h.appendChild(mk("span", "up-day", day));
+    h.appendChild(mk("span", "up-gap", fmtDueGap(g.due, now)));
+    const beds = new Set(g.items.map(i => i.bed || i.name)).size;
+    h.appendChild(mk("span", "up-count", beds + (beds === 1 ? " bed" : " beds")));
+  };
+
+  el.appendChild(mk("span", "eyebrow", "⏰ Upcoming"));
+  const age = g => g.due ? (now - g.due) / 60e3 : -Infinity;
+  const old = groups.filter(g => age(g) > UP_RECENT_MIN);
+  const live = groups.filter(g => age(g) <= UP_RECENT_MIN);
+  const next = live.find(g => g.due && age(g) <= 0);
+  for (const g of live) {
+    const cls = "up-group" + (g === next ? " next" : "") + (age(g) > 0 ? " passed" : "");
+    const [d, s] = fold(g.due ? g.due.getTime() : "none", g === next || g.items.length < UP_FOLD_BEDS || -age(g) < UP_FOLD_MIN, cls);
+    headInto(s, g);
+    d.appendChild(rows(g));
+    el.appendChild(d);
+  }
+  if (old.length) {
+    const [d, s] = fold("old", false, "up-group old");
+    s.appendChild(mk("span", "up-day", "Earlier: " + old.reduce((n, g) => n + g.items.length, 0) + " (due over 2h ago)"));
+    for (const g of old) {
+      const h = mk("div", "up-head");
+      headInto(h, g);
+      d.append(h, rows(g));
+    }
+    el.appendChild(d);
   }
 }
+setInterval(() => {
+  for (const k in LISTS) if (LISTS[k].upcoming && data[k]) renderUpcoming(k);
+}, 60e3);
 
 /* ---- Location filter (inpatient list): All / ICU / HD ---- */
 let inLocFilter = "all";
